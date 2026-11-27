@@ -144,7 +144,7 @@ function SortHeader({
 }) {
   const active = activeKey === sortKey;
   return (
-    <th className="px-2.5 py-2.5 font-semibold whitespace-nowrap">
+    <th className="px-1.5 py-2 font-semibold whitespace-nowrap">
       <button
         type="button"
         onClick={() => onSort(sortKey)}
@@ -780,7 +780,7 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                <th className="px-2.5 py-2.5 font-semibold whitespace-nowrap">
+                <th className="px-1.5 py-2 font-semibold whitespace-nowrap">
                   <input
                     type="checkbox"
                     checked={sorted.length > 0 && selectedIds.size === sorted.length}
@@ -802,7 +802,7 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                   direction={sortDir}
                   onSort={onSort}
                 />
-                <th className="px-2.5 py-2.5 font-semibold uppercase whitespace-nowrap">Role</th>
+                <th className="px-1.5 py-2 font-semibold uppercase whitespace-nowrap">Role</th>
                 <SortHeader
                   label="Status"
                   sortKey="contactStatus"
@@ -810,7 +810,7 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                   direction={sortDir}
                   onSort={onSort}
                 />
-                <th className="px-2.5 py-2.5 font-semibold uppercase whitespace-nowrap">WA</th>
+                <th className="px-1.5 py-2 font-semibold uppercase whitespace-nowrap">WA</th>
                 <SortHeader
                   label="Stage"
                   sortKey="stage"
@@ -818,7 +818,7 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                   direction={sortDir}
                   onSort={onSort}
                 />
-                <th className="px-2.5 py-2.5 font-semibold uppercase whitespace-nowrap">Phone</th>
+                <th className="px-1.5 py-2 font-semibold uppercase whitespace-nowrap">Phone</th>
                 <SortHeader
                   label="Follow-up"
                   sortKey="nextFollowUp"
@@ -840,7 +840,7 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                   direction={sortDir}
                   onSort={onSort}
                 />
-                <th className="px-2.5 py-2.5 font-semibold uppercase text-right whitespace-nowrap">Notepad</th>
+                <th className="px-1.5 py-2 font-semibold uppercase text-right whitespace-nowrap">Notepad</th>
               </tr>
             </thead>
             <tbody>
@@ -862,16 +862,16 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                     tabIndex={0}
                     className="cursor-pointer border-b border-[var(--color-line)]/70 transition hover:bg-teal-50/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-600"
                   >
-                    <td className="px-2.5 py-2.5" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-1.5 py-2" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={selectedIds.has(t.id)}
                         onChange={() => toggleSelection(t.id)}
-                        className="h-4 w-4 cursor-pointer rounded-sm border-stone-300 text-teal-600 focus:ring-teal-600"
+                        className="h-3.5 w-3.5 cursor-pointer rounded-sm border-stone-300 text-teal-600 focus:ring-teal-600"
                       />
                     </td>
-                    <td className="px-2.5 py-2.5 max-w-[170px]">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                    <td className="px-1.5 py-2 max-w-[130px]">
+                      <div className="flex flex-wrap items-center gap-1">
                         <span className="font-semibold text-stone-900 truncate">{t.contactName}</span>
                         {t.champion ? (
                           <span className="rounded-none bg-amber-100 px-1 py-0.5 text-[9px] font-bold text-amber-800 whitespace-nowrap">
@@ -881,18 +881,19 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                       </div>
                       {t.email ? <p className="text-[10px] text-stone-400 truncate">{t.email}</p> : null}
                     </td>
-                    <td className="px-2.5 py-2.5 text-stone-600 max-w-[130px] truncate">{company?.companyName ?? '—'}</td>
-                    <td className="px-2.5 py-2.5 text-stone-600 max-w-[100px] truncate">{t.role || '—'}</td>
-                    <td className="px-2.5 py-2.5">
+                    <td className="px-1.5 py-2 text-stone-600 max-w-[100px] truncate">{company?.companyName ?? '—'}</td>
+                    <td className="px-1.5 py-2 text-stone-600 max-w-[75px] truncate">{t.role || '—'}</td>
+                    <td className="px-1.5 py-2 max-w-[125px]">
                       <span
-                        className={`inline-block rounded-none px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap ${statusColor(t.contactStatus)}`}
+                        title={t.contactStatus}
+                        className={`inline-block max-w-full truncate rounded-none px-1.5 py-0.5 text-[10px] font-medium ${statusColor(t.contactStatus)}`}
                       >
                         {t.contactStatus}
                       </span>
                     </td>
-                    <td className="px-2.5 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-1.5 py-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <label
-                        className={`flex items-center gap-1 text-[11px] ${
+                        className={`flex items-center gap-1 text-[10px] ${
                           waPending ? 'font-semibold text-rose-700' : 'text-stone-500'
                         }`}
                       >
@@ -908,16 +909,16 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                         {waSent ? 'Sent' : waPending ? 'Pending' : ''}
                       </label>
                     </td>
-                    <td className="px-2.5 py-2.5 text-stone-600 max-w-[110px] truncate">{company?.stage ?? '—'}</td>
-                    <td className="px-2.5 py-2.5 text-stone-600 whitespace-nowrap">{t.phone || '—'}</td>
-                    <td className="px-2.5 py-2.5 text-stone-500 whitespace-nowrap">{t.nextFollowUp || '—'}</td>
-                    <td className="px-2.5 py-2.5 text-stone-500 whitespace-nowrap">
+                    <td className="px-1.5 py-2 text-stone-600 max-w-[85px] truncate">{company?.stage ?? '—'}</td>
+                    <td className="px-1.5 py-2 text-stone-600 max-w-[105px] truncate whitespace-nowrap">{t.phone || '—'}</td>
+                    <td className="px-1.5 py-2 text-stone-500 whitespace-nowrap">{t.nextFollowUp || '—'}</td>
+                    <td className="px-1.5 py-2 text-stone-500 whitespace-nowrap">
                       <RelativeTimestamp value={t.lastContacted} />
                     </td>
-                    <td className="px-2.5 py-2.5 text-stone-500 whitespace-nowrap">
+                    <td className="px-1.5 py-2 text-stone-500 whitespace-nowrap">
                       <RelativeTimestamp value={t.createdAt} />
                     </td>
-                    <td className="px-2.5 py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-1.5 py-2 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <NotepadTriggerButton
                         store={store}
                         companyId={t.companyId}
