@@ -754,14 +754,12 @@ export function ProjectsPage({ store, userRole }: { store: CrmStore; userRole: s
                       {p.clientBusiness || 'Converted Lead'}
                     </span>
                     <div className="flex items-center gap-2">
-                      {userRole !== 'developer' ? (
-                        <NotepadTriggerButton
-                          store={store}
-                          companyId={p.leadId}
-                          title={p.clientBusiness || p.title}
-                          compact
-                        />
-                      ) : null}
+                      <NotepadTriggerButton
+                        store={store}
+                        companyId={p.leadId}
+                        title={p.clientBusiness || p.title}
+                        compact
+                      />
                       <span className="text-[11px] text-slate-400 font-medium">
                         {dateText(p.createdAt)}
                       </span>
