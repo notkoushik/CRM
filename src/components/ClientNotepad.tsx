@@ -75,6 +75,7 @@ export function NotepadTriggerButton({
       data-testid="notepad-trigger"
       title={tooltip}
       onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
         if (onClickOverride) {
@@ -165,12 +166,14 @@ export function ClientNotepad({
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingDraft, setEditingDraft] = useState('');
   const markedReadRef = useRef<string>('');
+  const storeRef = useRef(store);
+  storeRef.current = store;
 
   useEffect(() => {
     setNoteType(isAdmin ? 'admin_instruction' : 'caller_update');
   }, [isAdmin]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (isCancelled?: () => boolean) => {
     if (!companyId && !contactId) {
       setLoading(false);
       return;
@@ -179,6 +182,7 @@ export function ClientNotepad({
     setError(null);
     try {
       const data = await fetchClientNotepad({ companyId, contactId });
+      if (isCancelled?.()) return;
       setDetail(data);
       const unreadIds = new Set(data.notes.filter((n) => n.isUnread).map((n) => n.id));
       if (unreadIds.size > 0) {
@@ -187,20 +191,25 @@ export function ClientNotepad({
       const key = `${data.scopeType}:${data.scopeId}`;
       if (autoMarkRead && data.unreadCount > 0 && markedReadRef.current !== key) {
         markedReadRef.current = key;
-        void store.markNotepadRead({ companyId: data.company?.id ?? companyId, contactId });
+        void storeRef.current.markNotepadRead({ companyId: data.company?.id ?? companyId, contactId });
       }
     } catch (err) {
+      if (isCancelled?.()) return;
       setError(err instanceof Error ? err.message : 'Failed to load notepad.');
     } finally {
-      setLoading(false);
+      if (!isCancelled?.()) setLoading(false);
     }
-  }, [companyId, contactId, autoMarkRead, store]);
+  }, [companyId, contactId, autoMarkRead]);
 
   useEffect(() => {
+    let active = true;
     markedReadRef.current = '';
     setInitiallyUnreadIds(new Set());
-    void load();
-  }, [companyId, contactId, load]);
+    void load(() => !active);
+    return () => {
+      active = false;
+    };
+  }, [companyId, contactId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSave = async () => {
     const trimmed = content.trim();
@@ -416,7 +425,7 @@ export function ClientNotepad({
             data-testid="notepad-save"
             disabled={!content.trim() || saving}
             onClick={() => void handleSave()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-teal-800 disabled:opacity-45 cursor-pointer"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-teal-800 disabled:opacity-45 cursor-pointer"
           >
             {saving ? 'Saving…' : 'Save Update'}
           </button>
@@ -424,7 +433,7 @@ export function ClientNotepad({
       </div>
 
       {/* Notes Timeline */}
-      {loading ? (
+      {loading && notes.length === 0 ? (
         <p className="py-4 text-center text-xs text-slate-400">Loading client notepad…</p>
       ) : notes.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-5 text-center space-y-1">
@@ -675,7 +684,7 @@ export function GlobalNotepadBell({
       </button>
 
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-[min(92vw,24rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="fixed inset-x-3 top-16 z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96">
           <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-2.5">
             <div>
               <p className="text-xs font-extrabold text-slate-900">

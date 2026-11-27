@@ -41,7 +41,7 @@ export function ChampionMapEditor({
       <p className="mt-1 text-xs text-stone-500">
         When a contact&apos;s status changes, the lead can move forward to the mapped workflow
         stage. Leads never move backward, so each lead sits at its furthest completed stage.
-        contacts has reached. From Demo Scheduled onward, and for Closed Won / Closed Lost, stages
+        From Demo Scheduled onward, and for Closed Won / Closed Lost, stages
         are only moved by hand. Statuses without a row stay put.
       </p>
       <label className="mt-3 flex flex-col gap-1.5 text-sm sm:max-w-sm">

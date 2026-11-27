@@ -108,7 +108,7 @@ export function MobileNav({ page, onNavigate, userRole, unreadNotepadCount = 0 }
       <div className="mx-auto flex min-w-max justify-around">
         {items.map((item) => {
           const active = page === item.id;
-          const showDot = unreadNotepadCount > 0 && (item.id === 'pipeline' || item.id === 'calls');
+          const showDot = unreadNotepadCount > 0 && (item.id === 'dashboard' || item.id === 'pipeline' || item.id === 'calls');
           return (
             <button
               key={item.id}

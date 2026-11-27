@@ -24,14 +24,16 @@ export async function canAccessContact(
 ): Promise<boolean> {
   if (isAdminRole(user.role)) return true;
   const { rows } = await pool.query(
-    `SELECT co.assigned_to, ct.created_by
+    `SELECT ct.company_id, co.assigned_to, ct.created_by
      FROM contacts ct
      LEFT JOIN companies co ON co.id = ct.company_id
      WHERE ct.id = $1`,
     [contactId]
   );
   if (!rows[0]) return false;
-  const owner = rows[0].assigned_to?.toString() ?? rows[0].created_by?.toString() ?? null;
+  const owner = rows[0].company_id
+    ? (rows[0].assigned_to?.toString() ?? null)
+    : (rows[0].created_by?.toString() ?? null);
   return canAccessAssignedLead(user.role, user.sub, owner);
 }
 

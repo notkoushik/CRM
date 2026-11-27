@@ -45,6 +45,7 @@ export interface Company {
   offeredPrice: number | null;
   primaryContactId: string | null;
   assignedTo: string;
+  assignedToId?: string | null;
   lastContacted: string | null;
   nextFollowUp: string | null;
   notes: string;
@@ -392,6 +393,7 @@ export interface AdminClientFlowItem {
 
 export interface AdminClientFlowResponse {
   sources: SourceBreakdownItem[];
+  stages?: string[];
   callers: Array<{
     id: string;
     name: string;

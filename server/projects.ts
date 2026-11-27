@@ -194,7 +194,7 @@ async function listDocuments(pool: Pick<Pool, 'query'>, user: NonNullable<Reques
   if (user.role === 'developer') {
     if (parent !== 'project') return null;
     values.push(user.sub);
-    scope = `AND p.assigned_developer_id = $2`;
+    scope = `AND p.assigned_developer_id = $2 AND d.developer_visible = TRUE AND d.document_type <> 'quotation'`;
   } else if (!isAdminRole(user.role)) {
     if (user.role !== 'sdr') return null;
     values.push(user.sub);
@@ -773,7 +773,15 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
     });
   });
 
+function canWriteEngineering(role: string): boolean {
+  return role === 'developer' || isAdminRole(role);
+}
+
   app.post('/api/projects/:id/tasks', requireAuth, requireCsrf, async (req, res) => {
+    if (!canWriteEngineering(req.user!.role)) {
+      res.status(403).json({ error: 'Only developers or admins can manage project tasks.' });
+      return;
+    }
     const id = String(req.params.id);
     if (!validId(id) || !(await canAccessProject(pool, req.user!, id))) {
       res.status(404).json({ error: 'Project not found.' });
@@ -819,6 +827,10 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
   });
 
   app.patch('/api/projects/:id/tasks/:taskId', requireAuth, requireCsrf, async (req, res) => {
+    if (!canWriteEngineering(req.user!.role)) {
+      res.status(403).json({ error: 'Only developers or admins can manage project tasks.' });
+      return;
+    }
     const id = String(req.params.id);
     const taskId = String(req.params.taskId);
     if (!validId(id) || !validId(taskId) || !(await canAccessProject(pool, req.user!, id))) {
@@ -893,6 +905,10 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
   });
 
   app.delete('/api/projects/:id/tasks/:taskId', requireAuth, requireCsrf, async (req, res) => {
+    if (!canWriteEngineering(req.user!.role)) {
+      res.status(403).json({ error: 'Only developers or admins can manage project tasks.' });
+      return;
+    }
     const id = String(req.params.id);
     const taskId = String(req.params.taskId);
     if (!validId(id) || !validId(taskId) || !(await canAccessProject(pool, req.user!, id))) {
@@ -940,6 +956,10 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
   });
 
   app.post('/api/projects/:id/environments', requireAuth, requireCsrf, async (req, res) => {
+    if (!canWriteEngineering(req.user!.role)) {
+      res.status(403).json({ error: 'Only developers or admins can manage environments.' });
+      return;
+    }
     const id = String(req.params.id);
     if (!validId(id) || !(await canAccessProject(pool, req.user!, id))) {
       res.status(404).json({ error: 'Project not found.' });
@@ -962,6 +982,10 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
   });
 
   app.patch('/api/projects/:id/environments/:envId', requireAuth, requireCsrf, async (req, res) => {
+    if (!canWriteEngineering(req.user!.role)) {
+      res.status(403).json({ error: 'Only developers or admins can manage environments.' });
+      return;
+    }
     const id = String(req.params.id);
     const envId = String(req.params.envId);
     if (!validId(id) || !validId(envId) || !(await canAccessProject(pool, req.user!, id))) {
@@ -984,6 +1008,10 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
   });
 
   app.delete('/api/projects/:id/environments/:envId', requireAuth, requireCsrf, async (req, res) => {
+    if (!canWriteEngineering(req.user!.role)) {
+      res.status(403).json({ error: 'Only developers or admins can manage environments.' });
+      return;
+    }
     const id = String(req.params.id);
     const envId = String(req.params.envId);
     if (!validId(id) || !validId(envId) || !(await canAccessProject(pool, req.user!, id))) {
@@ -996,6 +1024,10 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
 
   // ─── Service Topology & Git Repo Command Center ───────────────────────────
   app.patch('/api/projects/:id/topology', requireAuth, requireCsrf, async (req, res) => {
+    if (!canWriteEngineering(req.user!.role)) {
+      res.status(403).json({ error: 'Only developers or admins can update service topology.' });
+      return;
+    }
     const id = String(req.params.id);
     if (!validId(id) || !(await canAccessProject(pool, req.user!, id))) {
       res.status(404).json({ error: 'Project not found.' });
@@ -1019,6 +1051,10 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
 
   // ─── Technical RFC Proposal ────────────────────────────────────────────────
   app.patch('/api/projects/:id/rfc', requireAuth, requireCsrf, async (req, res) => {
+    if (!canWriteEngineering(req.user!.role)) {
+      res.status(403).json({ error: 'Only developers or admins can update technical RFC.' });
+      return;
+    }
     const id = String(req.params.id);
     if (!validId(id) || !(await canAccessProject(pool, req.user!, id))) {
       res.status(404).json({ error: 'Project not found.' });
@@ -1184,7 +1220,7 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
       res.status(404).json({ error: 'Document parent not found.' });
       return;
     }
-    const visible = b.developerVisible !== false;
+    const visible = type === 'quotation' ? false : Boolean(b.developerVisible);
     const { rows } = await pool.query(
       `INSERT INTO project_documents (
          company_id, handoff_id, project_id, uploaded_by, document_type, original_filename,
@@ -1265,6 +1301,10 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
 
   app.get('/api/project-documents/:id/download', requireAuth, async (req, res) => {
     const id = String(req.params.id);
+    if (!validId(id)) {
+      res.status(404).json({ error: 'Document not found.' });
+      return;
+    }
     const { rows } = await pool.query(
       `SELECT d.*,
               COALESCE(d.project_id, p_h.id, p_c.id) AS parent_project_id
@@ -1283,7 +1323,7 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
     const companyId = doc.company_id ? String(doc.company_id) : '';
     let allowed = false;
     if (req.user!.role === 'developer') {
-      allowed = !!parentProjectId && (await canAccessProject(pool, req.user!, parentProjectId));
+      allowed = !!parentProjectId && doc.developer_visible === true && doc.document_type !== 'quotation' && (await canAccessProject(pool, req.user!, parentProjectId));
     } else if (parentProjectId) {
       allowed = await canAccessProject(pool, req.user!, parentProjectId);
     } else if (handoffId) {
@@ -1308,6 +1348,10 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
 
   app.get('/api/project-documents/:id/view', requireAuth, async (req, res) => {
     const id = String(req.params.id);
+    if (!validId(id)) {
+      res.status(404).json({ error: 'Document not found.' });
+      return;
+    }
     const { rows } = await pool.query(
       `SELECT d.*,
               COALESCE(d.project_id, p_h.id, p_c.id) AS parent_project_id
@@ -1326,7 +1370,7 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
     const companyId = doc.company_id ? String(doc.company_id) : '';
     let allowed = false;
     if (req.user!.role === 'developer') {
-      allowed = !!parentProjectId && (await canAccessProject(pool, req.user!, parentProjectId));
+      allowed = !!parentProjectId && doc.developer_visible === true && doc.document_type !== 'quotation' && (await canAccessProject(pool, req.user!, parentProjectId));
     } else if (parentProjectId) {
       allowed = await canAccessProject(pool, req.user!, parentProjectId);
     } else if (handoffId) {

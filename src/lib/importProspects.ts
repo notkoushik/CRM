@@ -35,7 +35,7 @@ export function mapIndustry(raw: string): Industry | '' {
   return 'Other';
 }
 
-function splitLine(line: string): string[] {
+export function splitLine(line: string): string[] {
   if (line.includes('\t')) return line.split('\t').map((c) => c.trim());
   // naive CSV: only split on commas not inside quotes
   const cells: string[] = [];

@@ -329,6 +329,9 @@ export function buildContactInsights(contacts: Contact[], companies: Company[]):
       if (company) {
         stageMap.set(company.stage, (stageMap.get(company.stage) ?? 0) + 1);
         if (DEMO_STAGES.has(company.stage)) demos += 1;
+        if (company.stage === 'Discovery Call Done' && c.contactStatus !== DISCOVERY_BOOKED_STATUS) {
+          discoveriesBooked += 1;
+        }
       }
     }
   }
@@ -482,6 +485,7 @@ const DISCOVERY_OR_LATER = new Set([
   'POC Delivered',
   'Final Negotiation',
   'Closed Won',
+  'Converted',
 ]);
 
 const DEMO_OR_LATER = new Set([
@@ -493,6 +497,7 @@ const DEMO_OR_LATER = new Set([
   'POC Delivered',
   'Final Negotiation',
   'Closed Won',
+  'Converted',
 ]);
 
 /** Aggregate pipeline progress for the (already filtered) company cohort. */
@@ -521,7 +526,7 @@ export function buildPipelineInsights(
     if (c.stage === 'Demo Scheduled') demosScheduled += 1;
     if (c.stage === 'Demo Delivered') demosDelivered += 1;
     if (c.stage === 'Commercial Proposal Shared') proposalsShared += 1;
-    if (c.stage === 'Closed Won') closedWon += 1;
+    if (c.stage === 'Closed Won' || c.stage === 'Converted') closedWon += 1;
     if (c.stage === 'Closed Lost' || c.stage === 'Not Interested') closedLost += 1;
     if (DISCOVERY_OR_LATER.has(c.stage)) reachedDiscovery += 1;
     if (DEMO_OR_LATER.has(c.stage)) reachedDemo += 1;

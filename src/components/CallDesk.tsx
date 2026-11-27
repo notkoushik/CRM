@@ -3,7 +3,8 @@ import type { CrmStore } from '../hooks/useCrmStore';
 import type { Contact } from '../types';
 import { api } from '../lib/api';
 import { statusColor } from '../lib/views';
-import { IST_TZ } from '../lib/championCard';
+import { IST_TZ, istToday } from '../lib/championCard';
+import { istDate } from '../lib/callLog';
 import { fetchSdrs } from '../lib/activity';
 import { ClientNotepad, NotepadTriggerButton } from './ClientNotepad';
 
@@ -65,15 +66,24 @@ function formatCallDuration(seconds: number): string {
 
 export function CallDesk({
   store,
+  contactStatuses,
   userRole,
   userName: _userName,
   currentUserId,
 }: {
   store: CrmStore;
+  contactStatuses?: string[];
   userRole?: string;
   userName?: string;
   currentUserId?: string;
 }) {
+  const dispositionOptions = useMemo(() => {
+    const valid = (contactStatuses ?? []).filter((s) => s !== 'Not Contacted');
+    return valid.length > 0
+      ? valid
+      : ['Interested', 'Follow-up Required', 'Connected - Future Follow-up', "Didn't Pick", 'Not Interested'];
+  }, [contactStatuses]);
+  const showFollowUp = !["Didn't Pick", 'No Answer', 'Not Interested', 'Wrong Number', 'Wrong/Bad Number'].includes(inCallOutcome);
   const isElevated = userRole === 'admin' || userRole === 'founder';
   const [sdrs, setSdrs] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedAgentId, setSelectedAgentId] = useState('all');
@@ -172,7 +182,7 @@ export function CallDesk({
     if (!isElevated || selectedAgentId === 'all') return store.contacts;
     return store.contacts.filter((c) => {
       const co = c.companyId ? companyMap.get(c.companyId) : null;
-      return co?.assignedTo === selectedAgentId;
+      return co?.assignedToId === selectedAgentId;
     });
   }, [store.contacts, isElevated, selectedAgentId, companyMap]);
 
@@ -286,13 +296,11 @@ export function CallDesk({
       });
       setCallSeconds(0);
       setCallPhase('ringing_agent');
-      setInCallOutcome('Interested');
+      setInCallOutcome(dispositionOptions[0] ?? 'Interested');
       setInCallNotes('');
 
-      // Default follow-up date to tomorrow
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      setInCallFollowUp(tomorrow.toISOString().slice(0, 10));
+      // Default follow-up date to tomorrow (IST)
+      setInCallFollowUp(istToday(new Date(Date.now() + 86_400_000)));
       setBannerMessage(`Dialing ${contact.contactName} via Exotel Cloud...`);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Could not place Exotel call.');
@@ -314,7 +322,7 @@ export function CallDesk({
           durationSeconds: finalDuration,
           outcome: inCallOutcome,
           notes: inCallNotes,
-          nextFollowUpAt: inCallFollowUp || null,
+          nextFollowUpAt: showFollowUp ? (inCallFollowUp || null) : null,
         }),
       });
 
@@ -333,7 +341,7 @@ export function CallDesk({
 
   // Stats today
   const todayCallsCount = useMemo(() => {
-    return callLogs.filter((c) => c.occurredAt && c.occurredAt.slice(0, 10) === todayIST).length;
+    return callLogs.filter((c) => c.occurredAt && istDate(c.occurredAt) === todayIST).length;
   }, [callLogs, todayIST]);
 
   return (
@@ -363,10 +371,7 @@ export function CallDesk({
               <span className="text-[10px] font-bold text-slate-400 uppercase">Agent Queue</span>
               <select
                 value={selectedAgentId}
-                onChange={(e) => {
-                  setSelectedAgentId(e.target.value);
-                  loadRecentCalls(e.target.value);
-                }}
+                onChange={(e) => setSelectedAgentId(e.target.value)}
                 className="font-bold text-slate-800 bg-transparent text-xs focus:outline-none cursor-pointer"
               >
                 <option value="all">All Callers (Entire Agency)</option>
@@ -505,7 +510,7 @@ export function CallDesk({
               Select Call Outcome / Disposition:
             </label>
             <div className="flex flex-wrap gap-2">
-              {['Interested', 'Follow-up set', 'Demo scheduled', "Didn't pick", 'Not Interested'].map((disp) => {
+              {dispositionOptions.map((disp) => {
                 const selected = inCallOutcome === disp;
                 return (
                   <button
@@ -526,7 +531,7 @@ export function CallDesk({
           </div>
 
           {/* Scheduled Follow-up Date */}
-          {(inCallOutcome === 'Interested' || inCallOutcome === 'Follow-up set' || inCallOutcome === 'Demo scheduled') ? (
+          {showFollowUp ? (
             <div className="flex items-center gap-3">
               <label className="text-xs text-slate-300 font-semibold whitespace-nowrap">
                 Scheduled Next Follow-up:

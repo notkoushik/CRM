@@ -200,7 +200,7 @@ async function resolveScope(
     if (!(await canAccessContact(pool, user, contactIdParam))) return null;
     const { rows } = await pool.query('SELECT company_id FROM contacts WHERE id = $1', [contactIdParam]);
     if (!rows[0]) return null;
-    const resolvedCompanyId = rows[0].company_id ? String(rows[0].company_id) : companyIdParam;
+    const resolvedCompanyId = rows[0].company_id ? String(rows[0].company_id) : null;
     if (resolvedCompanyId) {
       if (!(await canAccessCompany(pool, user, resolvedCompanyId))) return null;
       return {
@@ -637,7 +637,17 @@ export function registerNotepadRoutes(app: Express, pool: Pool) {
        WHERE cn.id = $1`,
       [noteId]
     );
-    res.json({ note: mapClientNote(fullRows[0], req.user!.sub) });
+    const noteRow = fullRows[0];
+    const scopeType = noteRow?.company_id ? 'company' : 'contact';
+    const scopeId = noteRow?.company_id ? String(noteRow.company_id) : String(noteRow?.contact_id ?? '');
+    const { rows: readRows } = scopeId
+      ? await pool.query(
+          `SELECT last_read_at FROM client_note_reads WHERE user_id = $1 AND scope_type = $2 AND scope_id = $3`,
+          [req.user!.sub, scopeType, scopeId]
+        )
+      : { rows: [] };
+    const lastReadAt = readRows[0]?.last_read_at ? new Date(String(readRows[0].last_read_at)) : null;
+    res.json({ note: mapClientNote(noteRow, req.user!.sub, lastReadAt) });
   });
 
   app.delete('/api/notepad/:noteId', requireAuth, requireCallerOrAdmin, requireCsrf, async (req, res) => {
@@ -943,8 +953,11 @@ export function registerNotepadRoutes(app: Express, pool: Pool) {
       return true;
     });
 
+    const stages = Array.from(new Set(callerScopedClients.map((c) => c.stage))).filter(Boolean);
+
     res.json({
       sources,
+      stages,
       callers: callersRes.rows.map((u) => ({
         id: String(u.id),
         name: String(u.name),

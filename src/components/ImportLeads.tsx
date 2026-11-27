@@ -7,6 +7,7 @@ import {
   parseProspectMatrix,
   parseProspectPaste,
   previewByCompany,
+  splitLine,
 } from '../lib/importProspects';
 import { CRM_SOURCE_PRESETS } from '../lib/sources';
 import { Field, btnPrimary, btnGhost, inputClass } from './ui';
@@ -144,7 +145,7 @@ export function ImportLeads({ store }: ImportLeadsProps) {
           .split('\n')
           .filter((line) => line.trim().length > 0)
           .map((line) =>
-            line.includes('\t') ? line.split('\t') : line.split(',').map((c) => c.trim())
+            line.includes('\t') ? line.split('\t') : splitLine(line)
           );
       } else {
         const wb = new ExcelJS.Workbook();
@@ -202,7 +203,7 @@ export function ImportLeads({ store }: ImportLeadsProps) {
         <p className="mt-2 text-sm text-stone-500">
           Add one lead or import many. Columns:{' '}
           <span className="font-medium text-stone-700">
-            Client Business, Prospect Name, Job Title, Email, Phone, Location, Employees, Industry
+            Client Business, Prospect Name, Job Title, Email, Phone, Location, Employees, Industry, Source (optional)
           </span>
           . Existing leads are matched by client business name; duplicate emails are skipped.
         </p>

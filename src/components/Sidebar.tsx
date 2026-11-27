@@ -172,7 +172,7 @@ export function Sidebar({
               <div className="min-w-0 flex-1">
                 <span className="block text-sm leading-tight">{item.label}</span>
                 <span
-                  className={`mt-0.5 block truncate text-[11px] leading-tight transition ${
+                  className={`mt-0.5 block text-[11px] leading-snug transition ${
                     active ? 'text-teal-100 font-normal' : 'text-slate-400 group-hover:text-slate-500'
                   }`}
                 >

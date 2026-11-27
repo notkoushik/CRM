@@ -27,7 +27,7 @@ export function Modal({ open, title, onClose, children, wide }: ModalProps) {
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto sm:items-start sm:p-6 lg:p-8">
       <button
         type="button"
@@ -61,7 +61,8 @@ export function Modal({ open, title, onClose, children, wide }: ModalProps) {
         </div>
         <div className="max-h-[min(85dvh,42rem)] overflow-y-auto p-5 sm:p-6">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

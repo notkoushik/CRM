@@ -116,6 +116,16 @@ export function buildCallLog(events: CallLogEvent[]): CallLogSummary {
         day.recordings += 1;
         day.called = true;
         break;
+      case 'call.completed':
+      case 'call.logged':
+        day.called = true;
+        {
+          const outcome = str(ev.payload.outcome);
+          if (outcome && day.statusChanges.length === 0) {
+            day.statusChanges.push({ at: ev.createdAt, from: null, to: outcome });
+          }
+        }
+        break;
     }
   }
 

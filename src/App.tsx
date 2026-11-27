@@ -207,7 +207,10 @@ export default function App() {
   }, [config.brandName]);
 
   const navigate = useCallback(
-    (next: Page) => {
+    (next: Page, companyId?: string | null) => {
+      if (companyId !== undefined) {
+        setOpenCompanyId(companyId);
+      }
       if (ADMIN_ONLY_PAGES.includes(next) && !canManageUsers(auth.user?.role)) {
         setPage('dashboard');
         setMenuOpen(false);
@@ -228,7 +231,8 @@ export default function App() {
       }
       setPage(next);
       setMenuOpen(false);
-      writeQuery(next, next === 'pipeline' ? openCompanyId : null);
+      const nextCompanyId = companyId !== undefined ? companyId : openCompanyId;
+      writeQuery(next, next === 'pipeline' ? nextCompanyId : null);
     },
     [auth.user?.role, openCompanyId]
   );
@@ -337,10 +341,7 @@ export default function App() {
         <GlobalNotepadBell
           store={store}
           userRole={auth.user.role}
-          onNavigateToLead={(companyId) => {
-            setOpenCompanyId(companyId);
-            navigate('pipeline');
-          }}
+          onNavigateToLead={(companyId) => navigate('pipeline', companyId)}
         />
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-xs font-bold text-white shadow-xs">
           SL
@@ -387,34 +388,6 @@ export default function App() {
         aria-busy={store.loading}
         className="min-w-0 flex-1 overflow-auto p-4 pb-24 sm:p-6 lg:p-8 lg:pb-8"
       >
-        {/* Mobile Top Brand Bar (Visible on mobile/tablet screens < lg) */}
-        <div className="flex lg:hidden items-center justify-between pb-3.5 mb-4 border-b border-slate-200">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-xs">
-              <img
-                src={config.logoUrl || '/skylance-icon.png'}
-                alt={config.brandName || 'Skylance Tek'}
-                className="h-full w-full object-contain"
-              />
-            </div>
-            <div>
-              <p className="font-extrabold text-slate-900 text-sm leading-tight">
-                {config.brandName || 'Skylance Tek'}
-              </p>
-              <p className="text-[10px] font-bold text-teal-700 uppercase tracking-wider">
-                Work. The Smarter Way.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => void auth.logout()}
-            className="text-xs text-rose-600 font-bold px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
-          >
-            Logout
-          </button>
-        </div>
-
         <div className="hidden lg:flex items-center justify-between pb-4 mb-6 border-b border-slate-200">
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <span className="font-semibold text-slate-700">Agency Workspace</span>
@@ -474,10 +447,7 @@ export default function App() {
             {page === 'dashboard' && auth.user.role !== 'developer' ? (
               <Dashboard
                 store={store}
-                onNavigate={(p, companyId) => {
-                  if (companyId !== undefined) setOpenCompanyId(companyId);
-                  navigate(p);
-                }}
+                onNavigate={(p, companyId) => navigate(p, companyId)}
                 canManageUsers={manageUsers}
                 brandName={config.brandName}
                 userRole={auth.user.role}
@@ -487,6 +457,7 @@ export default function App() {
             {page === 'calls' ? (
               <CallDesk
                 store={store}
+                contactStatuses={config.contactStatuses}
                 userRole={auth.user.role}
                 userName={auth.user.name}
                 currentUserId={auth.user.id}
@@ -529,10 +500,7 @@ export default function App() {
                   store={store}
                   userRole={auth.user.role}
                   currentUserId={auth.user.id}
-                  onOpenLead={(companyId) => {
-                    setOpenCompanyId(companyId);
-                    navigate('pipeline');
-                  }}
+                  onOpenLead={(companyId) => navigate('pipeline', companyId)}
                 />
               </Suspense>
             ) : null}

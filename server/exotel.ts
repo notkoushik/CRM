@@ -4,10 +4,11 @@ import type { Express, Request } from 'express';
 import type { Pool } from 'pg';
 import { config } from './config.js';
 import { requireAuth, requireAdmin, requireCallerOrAdmin, requireCsrf } from './auth.js';
-import { canAccessCompany } from './access.js';
+import { canAccessCompany, canAccessContact } from './access.js';
+import { isAdminRole } from './auth.js';
 import { logActivity } from './activity.js';
 import { createClientNote } from './notepad.js';
-import { getAppSettings } from './settings.js';
+import { getAppSettings, isAllowedContactStatus } from './settings.js';
 import { resolveAutoMoveStage } from '../src/lib/championSync.js';
 
 function exotelReady() {
@@ -267,11 +268,50 @@ export function registerExotelRoutes(app: Express, pool: Pool) {
 
   // Complete simulated / live active call
   app.post('/api/exotel/calls/:id/complete', requireAuth, requireCallerOrAdmin, requireCsrf, async (req, res) => {
-    const callLogId = req.params.id;
+    const callLogId = String(req.params.id ?? '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(callLogId)) {
+      res.status(400).json({ error: 'Invalid call log id.' });
+      return;
+    }
+
+    const { rows: existingRows } = await pool.query(
+      'SELECT id, company_id, contact_id, caller_id FROM call_logs WHERE id=$1',
+      [callLogId]
+    );
+    const existing = existingRows[0];
+    if (!existing) {
+      res.status(404).json({ error: 'Call log not found' });
+      return;
+    }
+    const allowed = existing.company_id
+      ? await canAccessCompany(pool, req.user!, String(existing.company_id))
+      : existing.contact_id
+      ? await canAccessContact(pool, req.user!, String(existing.contact_id))
+      : isAdminRole(req.user!.role) || String(existing.caller_id) === req.user!.sub;
+    if (!allowed) {
+      res.status(404).json({ error: 'Call log not found' });
+      return;
+    }
+
     const durationSeconds = Math.max(1, Math.round(Number(req.body?.durationSeconds ?? 45)));
     const outcome = String(req.body?.outcome ?? 'Interested');
+    const settings = await getAppSettings();
+    if (!isAllowedContactStatus(settings, outcome)) {
+      res.status(400).json({ error: 'Invalid call outcome.' });
+      return;
+    }
+
+    const rawFollowUp = req.body?.nextFollowUpAt;
+    let nextFollowUpAt: string | null = null;
+    if (rawFollowUp !== undefined && rawFollowUp !== null && String(rawFollowUp).trim() !== '') {
+      const dateStr = String(rawFollowUp).trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        res.status(400).json({ error: 'Next follow-up date must be YYYY-MM-DD.' });
+        return;
+      }
+      nextFollowUpAt = dateStr;
+    }
     const notes = String(req.body?.notes ?? '');
-    const nextFollowUpAt = req.body?.nextFollowUpAt ? String(req.body.nextFollowUpAt) : null;
 
     const { rows } = await pool.query(
       `UPDATE call_logs SET
@@ -285,10 +325,6 @@ export function registerExotelRoutes(app: Express, pool: Pool) {
        WHERE id=$5 RETURNING id, company_id, contact_id, caller_id`,
       [outcome, durationSeconds, notes, nextFollowUpAt, callLogId]
     );
-    if (!rows[0]) {
-      res.status(404).json({ error: 'Call log not found' });
-      return;
-    }
     const callLog = rows[0];
     const contactId = callLog.contact_id;
     if (contactId) {
@@ -297,7 +333,6 @@ export function registerExotelRoutes(app: Express, pool: Pool) {
            next_follow_up=$2, updated_at=now() WHERE id=$3`,
         [outcome, nextFollowUpAt, contactId]
       );
-      const settings = await getAppSettings();
       const { rows: contactRows } = await pool.query(
         `SELECT ct.*, co.stage AS company_stage, co.company_name FROM contacts ct LEFT JOIN companies co ON co.id=ct.company_id WHERE ct.id=$1`,
         [contactId]

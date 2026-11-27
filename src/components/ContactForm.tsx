@@ -45,6 +45,8 @@ export function ContactForm({
     whatsappSent: !!initial?.whatsappSentAt,
   });
   const [stageBusy, setStageBusy] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const set = (key: string, value: string | boolean) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -55,10 +57,13 @@ export function ContactForm({
   const onCompanyStageChange = async (stage: string) => {
     if (!form.companyId || !linkedCompany || stage === linkedCompany.stage) return;
     setStageBusy(true);
+    setSubmitError(null);
     try {
       await store.moveCompanyStage(form.companyId, stage as Stage, {
         stageChangeSource: 'contact_form',
       });
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to update company stage.');
     } finally {
       setStageBusy(false);
     }
@@ -66,7 +71,9 @@ export function ContactForm({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!form.contactName.trim()) return;
+    if (!form.contactName.trim() || submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
 
     const payload = {
       contactName: form.contactName.trim(),
@@ -83,16 +90,27 @@ export function ContactForm({
       ...(initial ? { whatsappSent: form.whatsappSent } : {}),
     };
 
-    if (initial) {
-      await store.updateContact(initial.id, payload);
-    } else {
-      await store.addContact(payload);
+    try {
+      if (initial) {
+        await store.updateContact(initial.id, payload);
+      } else {
+        await store.addContact(payload);
+      }
+      onDone();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to save contact.');
+    } finally {
+      setSubmitting(false);
     }
-    onDone();
   };
 
   return (
     <form onSubmit={submit} className="space-y-6">
+      {submitError ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
+          {submitError}
+        </div>
+      ) : null}
       {/* Top Banner */}
       <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -372,8 +390,8 @@ export function ContactForm({
           <button type="button" className={btnGhost} onClick={onDone}>
             Cancel
           </button>
-          <button type="submit" className={btnPrimary}>
-            {initial ? 'Save Changes' : 'Add Contact'}
+          <button type="submit" disabled={submitting} className={btnPrimary}>
+            {submitting ? 'Saving…' : initial ? 'Save Changes' : 'Add Contact'}
           </button>
         </div>
       </div>

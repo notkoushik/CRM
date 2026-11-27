@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { resolveAutoMoveStage } from '../lib/championSync';
 import { carryStatusHistory } from '../lib/callLog';
@@ -414,34 +414,64 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
 
   const canDelete = canDeleteRecords(userRole);
 
-  return {
-    companies: state.companies,
-    contacts: state.contacts,
-    metrics,
-    loading,
-    error,
-    canDelete,
-    notepadSummary,
-    activeNotepadTarget,
-    openNotepad,
-    closeNotepad,
-    getNotepadMeta,
-    markNotepadRead,
-    refreshNotepadSummary,
-    addCompany,
-    updateCompany,
-    deleteCompany,
-    moveCompanyStage,
-    addContact,
-    updateContact,
-    bulkUpdateContactStatus,
-    bulkSetWhatsApp,
-    deleteContact,
-    importProspects,
-    getContact,
-    getCompany,
-    refresh,
-  };
+  return useMemo(
+    () => ({
+      companies: state.companies,
+      contacts: state.contacts,
+      metrics,
+      loading,
+      error,
+      canDelete,
+      notepadSummary,
+      activeNotepadTarget,
+      openNotepad,
+      closeNotepad,
+      getNotepadMeta,
+      markNotepadRead,
+      refreshNotepadSummary,
+      addCompany,
+      updateCompany,
+      deleteCompany,
+      moveCompanyStage,
+      addContact,
+      updateContact,
+      bulkUpdateContactStatus,
+      bulkSetWhatsApp,
+      deleteContact,
+      importProspects,
+      getContact,
+      getCompany,
+      refresh,
+    }),
+    [
+      state.companies,
+      state.contacts,
+      metrics,
+      loading,
+      error,
+      canDelete,
+      notepadSummary,
+      activeNotepadTarget,
+      openNotepad,
+      closeNotepad,
+      getNotepadMeta,
+      markNotepadRead,
+      refreshNotepadSummary,
+      addCompany,
+      updateCompany,
+      deleteCompany,
+      moveCompanyStage,
+      addContact,
+      updateContact,
+      bulkUpdateContactStatus,
+      bulkSetWhatsApp,
+      deleteContact,
+      importProspects,
+      getContact,
+      getCompany,
+      refresh,
+    ]
+  );
 }
 
 export type CrmStore = ReturnType<typeof useCrmStore>;

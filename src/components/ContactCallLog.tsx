@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { buildCallLog, fetchContactCallLog, type CallLogSummary } from '../lib/callLog';
-import { IST_TZ } from '../lib/championCard';
+import { buildCallLog, fetchContactCallLog, istDate, type CallLogSummary } from '../lib/callLog';
+import { IST_TZ, istToday } from '../lib/championCard';
 import { btnPrimary, Field, inputClass } from './ui';
 
 interface StructuredCallLog {
@@ -189,10 +189,8 @@ export function ContactCallLog({
       setInCallOutcome(contactStatuses.find((s) => s !== 'Not Contacted') ?? 'Interested');
       setInCallNotes('');
 
-      // Default follow-up date to tomorrow
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      setInCallFollowUp(tomorrow.toISOString().slice(0, 10));
+      // Default follow-up date to tomorrow (IST)
+      setInCallFollowUp(istToday(new Date(Date.now() + 86_400_000)));
 
       setSuccess('Call connected via Exotel telephony.');
       await loadStructured();
@@ -207,6 +205,7 @@ export function ContactCallLog({
     if (!activeCall) return;
     setCompletingCall(true);
     setError(null);
+    const showFollowUp = !["Didn't Pick", 'No Answer', 'Not Interested', 'Wrong Number', 'Wrong/Bad Number'].includes(inCallOutcome);
     try {
       const finalDuration = Math.max(1, callSeconds);
       await api(`/api/exotel/calls/${encodeURIComponent(activeCall.id)}/complete`, {
@@ -215,10 +214,10 @@ export function ContactCallLog({
           durationSeconds: finalDuration,
           outcome: inCallOutcome,
           notes: inCallNotes,
-          nextFollowUpAt: inCallFollowUp || null,
+          nextFollowUpAt: showFollowUp ? (inCallFollowUp || null) : null,
         }),
       });
-      onCallLogged?.(inCallOutcome, inCallFollowUp || '');
+      onCallLogged?.(inCallOutcome, showFollowUp ? (inCallFollowUp || '') : '');
       setSuccess(`Call ended (${formatCallDuration(finalDuration)}). Cloud recording archived and lead status updated.`);
       setActiveCall(null);
       await loadStructured();
@@ -361,7 +360,10 @@ export function ContactCallLog({
               Select Call Outcome / Disposition:
             </label>
             <div className="flex flex-wrap gap-1.5">
-              {['Interested', 'Follow-up set', 'Demo scheduled', "Didn't pick", 'Not Interested'].map((disp) => {
+              {(contactStatuses.filter((s) => s !== 'Not Contacted').length > 0
+                ? contactStatuses.filter((s) => s !== 'Not Contacted')
+                : ['Interested', 'Follow-up Required', 'Connected - Future Follow-up', "Didn't Pick", 'Not Interested']
+              ).map((disp) => {
                 const selected = inCallOutcome === disp;
                 return (
                   <button
@@ -382,7 +384,7 @@ export function ContactCallLog({
           </div>
 
           {/* Next Follow Up Date (if applicable) */}
-          {(inCallOutcome === 'Interested' || inCallOutcome === 'Follow-up set' || inCallOutcome === 'Demo scheduled') ? (
+          {!["Didn't Pick", 'No Answer', 'Not Interested', 'Wrong Number', 'Wrong/Bad Number'].includes(inCallOutcome) ? (
             <div className="flex items-center gap-3">
               <label className="text-xs text-slate-300 font-medium whitespace-nowrap">
                 Scheduled Next Follow-up:
@@ -438,13 +440,20 @@ export function ContactCallLog({
         </p>
       ) : (
         <>
-          <p className="text-xs font-semibold text-slate-600" data-testid="call-log-summary">
-            {log.firstContactedDate
-              ? `First contacted ${formatDay(log.firstContactedDate)}`
-              : 'Not contacted yet'}
-            {' · '}
-            {log.callDays} call {log.callDays === 1 ? 'day' : 'days'}
-          </p>
+          {(() => {
+            const structuredDays = Array.from(new Set(structured.map((s) => istDate(s.occurredAt)))).sort();
+            const effectiveFirstDate = log.firstContactedDate ?? structuredDays[0] ?? null;
+            const effectiveCallDays = log.callDays > 0 ? log.callDays : structuredDays.length;
+            return (
+              <p className="text-xs font-semibold text-slate-600" data-testid="call-log-summary">
+                {effectiveFirstDate
+                  ? `First contacted ${formatDay(effectiveFirstDate)}`
+                  : 'Not contacted yet'}
+                {' · '}
+                {effectiveCallDays} call {effectiveCallDays === 1 ? 'day' : 'days'}
+              </p>
+            );
+          })()}
           <ol className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-3 kanban-scroll">
             {log.days.map((day) => (
               <li key={day.date} className="rounded-lg border border-slate-200/80 bg-white p-2.5 text-xs text-slate-700 shadow-2xs" data-testid="call-log-day">

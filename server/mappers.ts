@@ -36,6 +36,7 @@ export function mapCompany(row: Record<string, unknown>): Company {
     offeredPrice: row.offered_price != null ? Number(row.offered_price) : null,
     primaryContactId: row.primary_contact_id ? String(row.primary_contact_id) : null,
     assignedTo: String(row.assigned_to_name ?? 'Team'),
+    assignedToId: row.assigned_to ? String(row.assigned_to) : null,
     lastContacted: pgDateToIso(row.last_contacted),
     nextFollowUp: pgDateToIso(row.next_follow_up),
     notes: String(row.notes ?? ''),

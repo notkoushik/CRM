@@ -45,9 +45,10 @@ function alertText(error: unknown) {
 export interface DocumentPanelProps {
   parent: { projectId?: string; handoffId?: string; leadId?: string };
   userRole: string;
+  onDocumentsLoaded?: (docs: ProjectDocument[]) => void;
 }
 
-export function DocumentPanel({ parent, userRole }: DocumentPanelProps) {
+export function DocumentPanel({ parent, userRole, onDocumentsLoaded }: DocumentPanelProps) {
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
   const [viewingDoc, setViewingDoc] = useState<ProjectDocument | null>(null);
   const [type, setType] = useState(parent.leadId ? 'quotation' : 'client_reference');
@@ -63,7 +64,8 @@ export function DocumentPanel({ parent, userRole }: DocumentPanelProps) {
     const query = new URLSearchParams({ [parentKey]: parentId });
     const result = await api<{ documents: ProjectDocument[] }>(`/api/project-documents?${query}`);
     setDocuments(result.documents);
-  }, [parentId, parentKey]);
+    onDocumentsLoaded?.(result.documents);
+  }, [parentId, parentKey, onDocumentsLoaded]);
 
   useEffect(() => {
     void load().catch((e) => setError(alertText(e)));
@@ -162,7 +164,7 @@ export function DocumentPanel({ parent, userRole }: DocumentPanelProps) {
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
-                {userRole === 'admin' || userRole === 'founder' ? (
+                {(userRole === 'admin' || userRole === 'founder') && doc.type !== 'quotation' ? (
                   <button
                     type="button"
                     className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
@@ -256,6 +258,7 @@ export function HandoffsPage({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [review, setReview] = useState<Record<string, { developerId: string; reason: string }>>({});
   const [loading, setLoading] = useState(true);
+  const [hasProjectDocs, setHasProjectDocs] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -514,6 +517,7 @@ export function ProjectsPage({ store, userRole }: { store: CrmStore; userRole: s
   });
   const [create, setCreate] = useState({ leadId: '', developerId: '', title: '', projectType: 'Other', description: '', functionalRequirements: '', preferredTechnology: '', expectedTimeline: '', dueAt: '' });
   const [loading, setLoading] = useState(true);
+  const [hasProjectDocs, setHasProjectDocs] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -536,21 +540,32 @@ export function ProjectsPage({ store, userRole }: { store: CrmStore; userRole: s
   }, []);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { void loadDetail(activeId); }, [activeId, loadDetail]);
+  useEffect(() => {
+    setHasProjectDocs(false);
+    void loadDetail(activeId);
+  }, [activeId, loadDetail]);
   useEffect(() => {
     if (!isAdmin) return;
     void Promise.all([
       api<{ users: CrmUser[] }>('/api/users'),
-      activeId
-        ? api<{ settlement: Settlement | null }>(`/api/projects/${activeId}/settlement`)
-        : Promise.resolve({ settlement: null }),
       api<{ handoffs: Handoff[] }>('/api/handoffs'),
-    ]).then(([users, settlementResult, handoffResult]) => {
+    ]).then(([users, handoffResult]) => {
       setDevelopers(users.users.filter((u) => u.role === 'developer'));
-      if (settlementResult.settlement) setSettlement(settlementResult.settlement);
-      else setSettlement({ agreedAmount: 0, amountReceived: 0, currency: 'INR', paymentStatus: 'unpaid', notes: '' });
       setPendingHandoffs(handoffResult.handoffs.filter((h) => ['submitted', 'needs_clarification'].includes(h.status)).length);
     }).catch((e) => setError(alertText(e)));
+  }, [isAdmin]);
+  useEffect(() => {
+    if (!isAdmin) return;
+    if (!activeId) {
+      setSettlement({ agreedAmount: 0, amountReceived: 0, currency: 'INR', paymentStatus: 'unpaid', notes: '' });
+      return;
+    }
+    void api<{ settlement: Settlement | null }>(`/api/projects/${activeId}/settlement`)
+      .then((settlementResult) => {
+        if (settlementResult.settlement) setSettlement(settlementResult.settlement);
+        else setSettlement({ agreedAmount: 0, amountReceived: 0, currency: 'INR', paymentStatus: 'unpaid', notes: '' });
+      })
+      .catch((e) => setError(alertText(e)));
   }, [isAdmin, activeId]);
   const active = details?.project;
 
@@ -941,16 +956,18 @@ export function ProjectsPage({ store, userRole }: { store: CrmStore; userRole: s
                   </p>
                 </div>
               </div>
-              <div className="rounded-lg bg-teal-50/80 border border-teal-200/80 px-3 py-2 text-xs text-teal-900 flex items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5">
-                  <svg className="h-4 w-4 text-teal-700 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-                  </svg>
-                  <span>
-                    <strong>Requirement & Quotation Brief:</strong> The original outcomes and deliverables document uploaded by the caller is available in the <strong>Attachments & Documents</strong> section below.
-                  </span>
-                </p>
-              </div>
+              {hasProjectDocs ? (
+                <div className="rounded-lg bg-teal-50/80 border border-teal-200/80 px-3 py-2 text-xs text-teal-900 flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5">
+                    <svg className="h-4 w-4 text-teal-700 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+                    </svg>
+                    <span>
+                      <strong>Requirement & Quotation Brief:</strong> The original outcomes and deliverables document uploaded by the caller is available in the <strong>Attachments & Documents</strong> section below.
+                    </span>
+                  </p>
+                </div>
+              ) : null}
             </div>
 
             {/* Technical Specifications & Repository Links Hub */}
@@ -1240,7 +1257,7 @@ export function ProjectsPage({ store, userRole }: { store: CrmStore; userRole: s
             {isAdmin ? (
               <div className="grid gap-3 border-t border-[var(--color-line)] pt-4 sm:grid-cols-2">
                 <Field label="Project status"><select aria-label="Project status" className={inputClass} value={active.status} onChange={(e) => void updateStatus(e.target.value)} disabled={busy}>{PROJECT_STATUSES.map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}</select></Field>
-                <Field label="Assigned Developer"><select aria-label="Assigned Developer" className={inputClass} value={active.developerId ?? ''} disabled={busy} onChange={(e) => void run(() => api(`/api/projects/${active.id}/assignment`, { method: 'PATCH', body: JSON.stringify({ developerId: e.target.value }) }), 'Developer assignment updated.')}><option value="">Choose Developer</option>{developers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>
+                <Field label="Assigned Developer"><select aria-label="Assigned Developer" className={inputClass} value={active.developerId ?? ''} disabled={busy} onChange={(e) => { if (!e.target.value) return; void run(() => api(`/api/projects/${active.id}/assignment`, { method: 'PATCH', body: JSON.stringify({ developerId: e.target.value }) }), 'Developer assignment updated.'); }}><option value="">Choose Developer</option>{developers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>
               </div>
             ) : null}
 
@@ -1534,7 +1551,11 @@ export function ProjectsPage({ store, userRole }: { store: CrmStore; userRole: s
               </section>
             ) : null}
 
-            <DocumentPanel parent={{ projectId: active.id }} userRole={userRole} />
+            <DocumentPanel
+              parent={{ projectId: active.id }}
+              userRole={userRole}
+              onDocumentsLoaded={(docs) => setHasProjectDocs(docs.length > 0)}
+            />
 
             {isAdmin ? (
               <form onSubmit={saveSettlement} className="grid gap-4 rounded-2xl border-2 border-amber-300/80 bg-gradient-to-br from-amber-50/70 via-amber-50/30 to-white p-6 shadow-sm sm:grid-cols-2">

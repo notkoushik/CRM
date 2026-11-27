@@ -195,7 +195,12 @@ export function activityDetailLines(ev: {
     }
   }
   const note = ev.payload.note;
-  if (typeof note === 'string' && note.trim() && !ev.summary.includes(note.trim().slice(0, 40))) {
+  if (
+    typeof note === 'string' &&
+    note.trim() &&
+    !ev.summary.startsWith('Notepad updated:') &&
+    !ev.summary.includes(note.trim().slice(0, 40))
+  ) {
     lines.push(`Note: ${note.trim()}`);
   }
   if (lines.length === 0 && ev.summary) lines.push(ev.summary);

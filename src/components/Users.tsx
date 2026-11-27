@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { Field, inputClass, btnPrimary, btnGhost } from './ui';
 
 function roleLabel(role: string) {
+  if (role === 'founder') return 'Founder (Admin)';
   return displayRole(role);
 }
 

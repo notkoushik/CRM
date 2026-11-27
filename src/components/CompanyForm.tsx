@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { Company, Contact, DiscoveryQuestion } from '../types';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { Company, Contact, CrmUser, DiscoveryQuestion } from '../types';
 import { INDUSTRIES, INTENTS } from '../types';
 import { DEFAULT_STAGES } from '../defaults';
+import { api } from '../lib/api';
 import type { CrmStore } from '../hooks/useCrmStore';
 import { Field, inputClass, btnPrimary, btnGhost } from './ui';
 import {
@@ -82,6 +83,7 @@ export function CompanyForm({
     intent: initial?.intent ?? '',
     offeredPrice: initial?.offeredPrice?.toString() ?? '',
     primaryContactId: initial?.primaryContactId ?? '',
+    assignedToId: initial?.assignedToId ?? '',
     lastContacted: initial?.lastContacted ?? '',
     nextFollowUp: initial?.nextFollowUp ?? '',
     notes: initial?.notes ?? '',
@@ -93,6 +95,10 @@ export function CompanyForm({
     ...(initial?.discoveryAnswers ?? {}),
   }));
 
+  const isAdmin = userRole === 'admin' || userRole === 'founder';
+  const [assignableUsers, setAssignableUsers] = useState<CrmUser[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [history, setHistory] = useState<CompanyHistoryEvent[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -102,9 +108,25 @@ export function CompanyForm({
   const visibleHistory = showViews
     ? history
     : history.filter((ev) => !VIEW_EVENT_TYPES.has(ev.eventType));
-  const historyEndRef = useRef<HTMLDivElement | null>(null);
 
   const discoverySections = useMemo(() => groupQuestions(discoveryQuestions), [discoveryQuestions]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    void api<{ users: CrmUser[] }>('/api/users')
+      .then((res) => {
+        if (!cancelled) {
+          setAssignableUsers(
+            res.users.filter((u) => u.active && (u.role === 'sdr' || u.role === 'admin' || u.role === 'founder'))
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
 
   useEffect(() => {
     if (!initial?.id) return;
@@ -128,11 +150,6 @@ export function CompanyForm({
     };
   }, [initial?.id]);
 
-  useEffect(() => {
-    if (!history.length) return;
-    historyEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [history]);
-
   const set = (key: string, value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   const setAnswer = (id: string, value: string) =>
@@ -140,7 +157,9 @@ export function CompanyForm({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!form.companyName.trim()) return;
+    if (!form.companyName.trim() || submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
 
     const payload = {
       companyName: form.companyName.trim(),
@@ -152,6 +171,7 @@ export function CompanyForm({
       intent: form.intent as Company['intent'],
       offeredPrice: form.offeredPrice ? Number(form.offeredPrice) : null,
       primaryContactId: form.primaryContactId || null,
+      ...(isAdmin ? { assignedTo: form.assignedToId || undefined } : {}),
       lastContacted: form.lastContacted || null,
       nextFollowUp: form.nextFollowUp || null,
       notes: form.notes,
@@ -161,21 +181,27 @@ export function CompanyForm({
       discoveryAnswers,
     };
 
-    if (initial) {
-      await store.updateCompany(initial.id, payload);
-    } else {
-      const lead = await store.addCompany(payload);
-      if (clientContactName.trim() || clientPhone.trim() || clientEmail.trim()) {
-        await store.addContact({
-          contactName: clientContactName.trim() || form.companyName.trim(),
-          phone: clientPhone.trim(),
-          email: clientEmail.trim(),
-          companyId: lead.id,
-          champion: true,
-        });
+    try {
+      if (initial) {
+        await store.updateCompany(initial.id, payload);
+      } else {
+        const lead = await store.addCompany(payload);
+        if (clientContactName.trim() || clientPhone.trim() || clientEmail.trim()) {
+          await store.addContact({
+            contactName: clientContactName.trim() || form.companyName.trim(),
+            phone: clientPhone.trim(),
+            email: clientEmail.trim(),
+            companyId: lead.id,
+            champion: true,
+          });
+        }
       }
+      onDone();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to save lead.');
+    } finally {
+      setSubmitting(false);
     }
-    onDone();
   };
 
   const assignedToDisplay = initial
@@ -183,7 +209,13 @@ export function CompanyForm({
     : 'Will be assigned to you';
 
   return (
+    <>
     <form onSubmit={submit} className="space-y-6">
+      {submitError ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
+          {submitError}
+        </div>
+      ) : null}
       {/* Modal Top Card / Overview */}
       <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -266,6 +298,9 @@ export function CompanyForm({
               onChange={(e) => set('industry', e.target.value)}
             >
               <option value="">—</option>
+              {form.industry && !INDUSTRIES.includes(form.industry as (typeof INDUSTRIES)[number]) ? (
+                <option value={form.industry}>{form.industry}</option>
+              ) : null}
               {INDUSTRIES.map((i) => (
                 <option key={i} value={i}>
                   {i}
@@ -284,12 +319,27 @@ export function CompanyForm({
           </Field>
 
           <Field label="Assigned Caller">
-            <input
-              className={`${inputClass} bg-slate-100 text-slate-500 cursor-not-allowed`}
-              value={assignedToDisplay}
-              readOnly
-              disabled
-            />
+            {isAdmin ? (
+              <select
+                className={inputClass}
+                value={form.assignedToId}
+                onChange={(e) => set('assignedToId', e.target.value)}
+              >
+                <option value="">{initial ? 'Unassigned' : 'Assign to me'}</option>
+                {assignableUsers.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} ({u.role === 'sdr' ? 'Caller' : u.role === 'founder' ? 'Founder' : 'Admin'})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                className={`${inputClass} bg-slate-100 text-slate-500 cursor-not-allowed`}
+                value={assignedToDisplay}
+                readOnly
+                disabled
+              />
+            )}
           </Field>
 
           <Field label="Next Follow-up">
@@ -492,7 +542,7 @@ export function CompanyForm({
           ) : null}
 
           <div className="pt-2">
-            <DocumentPanel parent={{ leadId: initial.id }} userRole="sdr" />
+            <DocumentPanel parent={{ leadId: initial.id }} userRole={userRole ?? 'sdr'} />
           </div>
         </section>
       ) : null}
@@ -565,7 +615,6 @@ export function CompanyForm({
                   </li>
                 );
               })}
-              <div ref={historyEndRef} />
             </ol>
           )}
         </section>
@@ -593,23 +642,24 @@ export function CompanyForm({
           <button type="button" className={btnGhost} onClick={onDone}>
             Cancel
           </button>
-          <button type="submit" className={btnPrimary}>
-            {initial ? 'Save Changes' : 'Create Inbound Lead'}
+          <button type="submit" disabled={submitting} className={btnPrimary}>
+            {submitting ? 'Saving…' : initial ? 'Save Changes' : 'Create Inbound Lead'}
           </button>
         </div>
       </div>
-
-      {initial ? (
-        <SubmitHandoffModal
-          company={initial}
-          open={showHandoffModal}
-          onClose={() => setShowHandoffModal(false)}
-          onSuccess={() => {
-            void store.refresh();
-            onDone();
-          }}
-        />
-      ) : null}
     </form>
+
+    {initial ? (
+      <SubmitHandoffModal
+        company={initial}
+        open={showHandoffModal}
+        onClose={() => setShowHandoffModal(false)}
+        onSuccess={() => {
+          void store.refresh();
+          onDone();
+        }}
+      />
+    ) : null}
+    </>
   );
 }

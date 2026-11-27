@@ -57,13 +57,27 @@ export function useAuth() {
     } catch {
       /* ignore */
     }
+    try {
+      sessionStorage.removeItem('zcc.contactFilters');
+      sessionStorage.removeItem('zcc.pipelineFilters');
+    } catch {
+      /* ignore */
+    }
     setUser(null);
     setError(null);
   }, []);
 
   const { warnSeconds } = useIdleSession({
     enabled: !!user,
-    onIdleLogout: () => { setUser(null) },
+    onIdleLogout: () => {
+      try {
+        sessionStorage.removeItem('zcc.contactFilters');
+        sessionStorage.removeItem('zcc.pipelineFilters');
+      } catch {
+        /* ignore */
+      }
+      setUser(null);
+    },
   });
 
   return {

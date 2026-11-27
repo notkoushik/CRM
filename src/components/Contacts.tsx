@@ -144,7 +144,7 @@ function SortHeader({
 }) {
   const active = activeKey === sortKey;
   return (
-    <th className="px-4 py-3 font-semibold">
+    <th className="px-2.5 py-2.5 font-semibold whitespace-nowrap">
       <button
         type="button"
         onClick={() => onSort(sortKey)}
@@ -188,6 +188,15 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
   useEffect(() => {
     saveContactFilters(sessionStorageOrNull(), filters);
   }, [filters]);
+
+  useEffect(() => {
+    const visible = new Set(sorted.map((t) => t.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const next = new Set([...prev].filter((id) => visible.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [sorted]);
 
   const openContact = (c: Contact) => {
     setEditing(c);
@@ -557,7 +566,7 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
           <p className="text-sm font-medium text-teal-900">
             {selectedIds.size} contact{selectedIds.size === 1 ? '' : 's'} selected
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <FilterDropdown
               label="New status"
               value={bulkStatus}
@@ -768,10 +777,10 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
 
       <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1160px] text-left text-sm">
+          <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                <th className="px-4 py-3 font-semibold">
+              <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                <th className="px-2.5 py-2.5 font-semibold whitespace-nowrap">
                   <input
                     type="checkbox"
                     checked={sorted.length > 0 && selectedIds.size === sorted.length}
@@ -787,13 +796,13 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                   onSort={onSort}
                 />
                 <SortHeader
-                  label="Client business"
+                  label="Client"
                   sortKey="companyName"
                   activeKey={sortKey}
                   direction={sortDir}
                   onSort={onSort}
                 />
-                <th className="px-4 py-3 font-semibold uppercase">Role</th>
+                <th className="px-2.5 py-2.5 font-semibold uppercase whitespace-nowrap">Role</th>
                 <SortHeader
                   label="Status"
                   sortKey="contactStatus"
@@ -801,7 +810,7 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                   direction={sortDir}
                   onSort={onSort}
                 />
-                <th className="px-4 py-3 font-semibold uppercase">WhatsApp</th>
+                <th className="px-2.5 py-2.5 font-semibold uppercase whitespace-nowrap">WA</th>
                 <SortHeader
                   label="Stage"
                   sortKey="stage"
@@ -809,7 +818,7 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                   direction={sortDir}
                   onSort={onSort}
                 />
-                <th className="px-4 py-3 font-semibold uppercase">Phone</th>
+                <th className="px-2.5 py-2.5 font-semibold uppercase whitespace-nowrap">Phone</th>
                 <SortHeader
                   label="Follow-up"
                   sortKey="nextFollowUp"
@@ -818,7 +827,7 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                   onSort={onSort}
                 />
                 <SortHeader
-                  label="Last contacted"
+                  label="Last call"
                   sortKey="lastContacted"
                   activeKey={sortKey}
                   direction={sortDir}
@@ -831,7 +840,7 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                   direction={sortDir}
                   onSort={onSort}
                 />
-                <th className="px-4 py-3 font-semibold uppercase text-right">Notepad</th>
+                <th className="px-2.5 py-2.5 font-semibold uppercase text-right whitespace-nowrap">Notepad</th>
               </tr>
             </thead>
             <tbody>
@@ -853,7 +862,7 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                     tabIndex={0}
                     className="cursor-pointer border-b border-[var(--color-line)]/70 transition hover:bg-teal-50/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-600"
                   >
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-2.5 py-2.5" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={selectedIds.has(t.id)}
@@ -861,29 +870,29 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                         className="h-4 w-4 cursor-pointer rounded-sm border-stone-300 text-teal-600 focus:ring-teal-600"
                       />
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-stone-900">{t.contactName}</span>
+                    <td className="px-2.5 py-2.5 max-w-[170px]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-stone-900 truncate">{t.contactName}</span>
                         {t.champion ? (
-                          <span className="rounded-none bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                            ★ Key Contact
+                          <span className="rounded-none bg-amber-100 px-1 py-0.5 text-[9px] font-bold text-amber-800 whitespace-nowrap">
+                            ★ Key
                           </span>
                         ) : null}
                       </div>
-                      {t.email ? <p className="text-[11px] text-stone-400">{t.email}</p> : null}
+                      {t.email ? <p className="text-[10px] text-stone-400 truncate">{t.email}</p> : null}
                     </td>
-                    <td className="px-4 py-3 text-stone-600">{company?.companyName ?? '—'}</td>
-                    <td className="px-4 py-3 text-stone-600">{t.role || '—'}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-2.5 py-2.5 text-stone-600 max-w-[130px] truncate">{company?.companyName ?? '—'}</td>
+                    <td className="px-2.5 py-2.5 text-stone-600 max-w-[100px] truncate">{t.role || '—'}</td>
+                    <td className="px-2.5 py-2.5">
                       <span
-                        className={`rounded-none px-2 py-0.5 text-[11px] font-medium ${statusColor(t.contactStatus)}`}
+                        className={`inline-block rounded-none px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap ${statusColor(t.contactStatus)}`}
                       >
                         {t.contactStatus}
                       </span>
                     </td>
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-2.5 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <label
-                        className={`flex items-center gap-1.5 text-xs ${
+                        className={`flex items-center gap-1 text-[11px] ${
                           waPending ? 'font-semibold text-rose-700' : 'text-stone-500'
                         }`}
                       >
@@ -893,22 +902,22 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
                           checked={waSent}
                           disabled={whatsappSaving?.id === t.id}
                           onChange={(e) => void toggleWhatsApp(t, e.target.checked)}
-                          className="h-4 w-4 cursor-pointer rounded-sm border-stone-300 text-emerald-700 focus:ring-emerald-600"
+                          className="h-3.5 w-3.5 cursor-pointer rounded-sm border-stone-300 text-emerald-700 focus:ring-emerald-600"
                           aria-label={`WhatsApp sent to ${t.contactName}`}
                         />
                         {waSent ? 'Sent' : waPending ? 'Pending' : ''}
                       </label>
                     </td>
-                    <td className="px-4 py-3 text-stone-600">{company?.stage ?? '—'}</td>
-                    <td className="px-4 py-3 text-stone-600">{t.phone || '—'}</td>
-                    <td className="px-4 py-3 text-stone-500">{t.nextFollowUp || '—'}</td>
-                    <td className="px-4 py-3 text-stone-500">
+                    <td className="px-2.5 py-2.5 text-stone-600 max-w-[110px] truncate">{company?.stage ?? '—'}</td>
+                    <td className="px-2.5 py-2.5 text-stone-600 whitespace-nowrap">{t.phone || '—'}</td>
+                    <td className="px-2.5 py-2.5 text-stone-500 whitespace-nowrap">{t.nextFollowUp || '—'}</td>
+                    <td className="px-2.5 py-2.5 text-stone-500 whitespace-nowrap">
                       <RelativeTimestamp value={t.lastContacted} />
                     </td>
-                    <td className="px-4 py-3 text-stone-500">
+                    <td className="px-2.5 py-2.5 text-stone-500 whitespace-nowrap">
                       <RelativeTimestamp value={t.createdAt} />
                     </td>
-                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-2.5 py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                       <NotepadTriggerButton
                         store={store}
                         companyId={t.companyId}

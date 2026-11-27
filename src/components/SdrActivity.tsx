@@ -287,7 +287,7 @@ export function SdrActivity({
             <input
               type="search"
               className={inputClass}
-              placeholder="Status, client business…"
+              placeholder="Search status or client…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => {

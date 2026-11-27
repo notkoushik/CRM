@@ -7,6 +7,7 @@ import { btnPrimary, btnGhost, inputClass } from './ui';
 import { AdminClientFlow } from './AdminClientFlow';
 import { NotepadTriggerButton, NotificationDot } from './ClientNotepad';
 import { sourceBadgeStyle, sourceDisplayLabel } from '../lib/sources';
+import { istToday } from '../lib/championCard';
 
 interface DashboardProps {
   store: CrmStore;
@@ -26,7 +27,7 @@ export function Dashboard({
   currentUserId,
 }: DashboardProps) {
   const { metrics } = store;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istToday();
   const isCaller = userRole === 'sdr';
   const isAdmin = userRole === 'admin' || userRole === 'founder';
 
@@ -35,6 +36,7 @@ export function Dashboard({
   const [assignDevMap, setAssignDevMap] = useState<Record<string, string>>({});
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [assignSuccess, setAssignSuccess] = useState<string>('');
+  const [assignError, setAssignError] = useState<string>('');
 
   const loadDistributionQueue = useCallback(async () => {
     if (!isAdmin) return;
@@ -59,6 +61,7 @@ export function Dashboard({
     if (!devId) return;
     setAssigningId(projectId);
     setAssignSuccess('');
+    setAssignError('');
     try {
       await api(`/api/projects/${projectId}/assignment`, {
         method: 'PATCH',
@@ -68,7 +71,7 @@ export function Dashboard({
       setAssignSuccess(`Assigned to ${assignedDev?.name || 'Developer'} successfully!`);
       await loadDistributionQueue();
     } catch (e) {
-      alert(e instanceof Error ? e.message : 'Failed to assign developer');
+      setAssignError(e instanceof Error ? e.message : 'Failed to assign developer');
     } finally {
       setAssigningId(null);
     }
@@ -195,6 +198,11 @@ export function Dashboard({
               </div>
             </div>
             <div className="flex items-center gap-2">
+              {assignError ? (
+                <div className="mb-3 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-800">
+                  {assignError}
+                </div>
+              ) : null}
               {assignSuccess ? (
                 <span className="rounded-full bg-teal-100 border border-teal-200 px-3 py-1 text-xs font-bold text-teal-800">
                   ✓ {assignSuccess}

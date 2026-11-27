@@ -144,97 +144,100 @@ function CompanyCard({
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <button
-          type="button"
-          onClick={onOpen}
-          onPointerDown={(e) => e.stopPropagation()}
-          className="min-w-0 flex-1 text-left cursor-pointer"
-        >
-          <p className="text-sm font-bold text-slate-900 leading-snug hover:text-teal-700 transition">{company.companyName}</p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
-            {[company.industry, company.location].filter(Boolean).join(' · ') || '—'}
-          </p>
-          <div
-            data-testid="card-badges"
-            data-company-id={company.id}
-            className="mt-2 flex flex-wrap items-center gap-1.5"
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={onOpen}
+            onPointerDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            className="w-full text-left cursor-pointer"
           >
-            {sourceLabel ? (
-              <span
-                className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${sourceBadgeStyle(sourceLabel)}`}
-                title={`Lead Source: ${sourceLabel}`}
-              >
-                {sourceLabel}
-              </span>
-            ) : null}
-            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-              {badges.contactCount} {badges.contactCount === 1 ? 'contact' : 'contacts'}
-            </span>
-            {badges.hasChampion ? (
-              <span
-                className="rounded-md bg-teal-50 border border-teal-200 px-1.5 py-0.5 text-[10px] font-bold text-teal-800"
-                title="Has key contact"
-              >
-                ★ Champion
-              </span>
-            ) : null}
-            {badges.followUpDueToday ? (
-              <span className="rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 animate-pulse">
-                Due today
-              </span>
-            ) : null}
-          </div>
-          <p
-            data-testid="card-progress"
-            data-company-id={company.id}
-            className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-slate-500"
-          >
-            <span className={`rounded-md px-1.5 py-0.5 font-bold ${PROGRESS_TONE[progress]}`}>
-              {companyProgressLabel(progress)}
-            </span>
-            {summary.total > 0 ? (
-              <span className="font-medium text-slate-600">
-                {summary.dialed}/{summary.total} dialed
-              </span>
-            ) : null}
-            {summary.whatsappDue > 0 ? (
-              <span
-                className={summary.whatsappPending > 0 ? 'font-bold text-rose-700' : 'text-slate-500'}
-                title="WhatsApp sent / dialed contacts that should get it"
-              >
-                · WA {summary.whatsappSent}/{summary.whatsappDue}
-              </span>
-            ) : null}
-          </p>
-          {trail ? (
+            <p className="text-sm font-bold text-slate-900 leading-snug hover:text-teal-700 transition">{company.companyName}</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              {[company.industry, company.location].filter(Boolean).join(' · ') || '—'}
+            </p>
             <div
-              data-testid="champion-trail"
+              data-testid="card-badges"
               data-company-id={company.id}
-              className="mt-2 rounded-md bg-slate-50 border border-slate-100 p-2 space-y-0.5"
+              className="mt-2 flex flex-wrap items-center gap-1.5"
             >
-              <p className="text-[11px] font-bold text-teal-800">{trail.header}</p>
-              {trail.note ? <p className="text-[10px] text-slate-600 leading-tight line-clamp-2">{trail.note}</p> : null}
-              {trail.followUp ? (
-                <p className="text-[10px] text-slate-500">{trail.followUp}</p>
+              {sourceLabel ? (
+                <span
+                  className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${sourceBadgeStyle(sourceLabel)}`}
+                  title={`Lead Source: ${sourceLabel}`}
+                >
+                  {sourceLabel}
+                </span>
+              ) : null}
+              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                {badges.contactCount} {badges.contactCount === 1 ? 'contact' : 'contacts'}
+              </span>
+              {badges.hasChampion ? (
+                <span
+                  className="rounded-md bg-teal-50 border border-teal-200 px-1.5 py-0.5 text-[10px] font-bold text-teal-800"
+                  title="Has key contact"
+                >
+                  ★ Champion
+                </span>
+              ) : null}
+              {badges.followUpDueToday ? (
+                <span className="rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 animate-pulse">
+                  Due today
+                </span>
               ) : null}
             </div>
-          ) : null}
-          {notepadMeta && notepadMeta.unreadCount > 0 && notepadMeta.lastPreview ? (
-            <div className="mt-2 rounded-md border border-rose-200 bg-rose-50/70 px-2 py-1.5 text-[10px] text-rose-900">
-              <p className="font-bold">
-                New note from {notepadMeta.lastAuthorName ?? 'Team'}:
-              </p>
-              <p className="line-clamp-2 text-rose-800">{notepadMeta.lastPreview}</p>
-            </div>
-          ) : null}
-          {company.nextFollowUp ? (
-            <p className="mt-1.5 text-[10px] font-medium text-slate-500">Follow-up: <span className="font-semibold text-slate-700">{company.nextFollowUp}</span></p>
-          ) : null}
-          {company.createdAt ? (
-            <p className="mt-1 text-[10px] text-slate-400">
-              <RelativeTimestamp value={company.createdAt} prefix="Added " />
+            <p
+              data-testid="card-progress"
+              data-company-id={company.id}
+              className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-slate-500"
+            >
+              <span className={`rounded-md px-1.5 py-0.5 font-bold ${PROGRESS_TONE[progress]}`}>
+                {companyProgressLabel(progress)}
+              </span>
+              {summary.total > 0 ? (
+                <span className="font-medium text-slate-600">
+                  {summary.dialed}/{summary.total} dialed
+                </span>
+              ) : null}
+              {summary.whatsappDue > 0 ? (
+                <span
+                  className={summary.whatsappPending > 0 ? 'font-bold text-rose-700' : 'text-slate-500'}
+                  title="WhatsApp sent / dialed contacts that should get it"
+                >
+                  · WA {summary.whatsappSent}/{summary.whatsappDue}
+                </span>
+              ) : null}
             </p>
-          ) : null}
+            {trail ? (
+              <div
+                data-testid="champion-trail"
+                data-company-id={company.id}
+                className="mt-2 rounded-md bg-slate-50 border border-slate-100 p-2 space-y-0.5"
+              >
+                <p className="text-[11px] font-bold text-teal-800">{trail.header}</p>
+                {trail.note ? <p className="text-[10px] text-slate-600 leading-tight line-clamp-2">{trail.note}</p> : null}
+                {trail.followUp ? (
+                  <p className="text-[10px] text-slate-500">{trail.followUp}</p>
+                ) : null}
+              </div>
+            ) : null}
+            {notepadMeta && notepadMeta.unreadCount > 0 && notepadMeta.lastPreview ? (
+              <div className="mt-2 rounded-md border border-rose-200 bg-rose-50/70 px-2 py-1.5 text-[10px] text-rose-900">
+                <p className="font-bold">
+                  New note from {notepadMeta.lastAuthorName ?? 'Team'}:
+                </p>
+                <p className="line-clamp-2 text-rose-800">{notepadMeta.lastPreview}</p>
+              </div>
+            ) : null}
+            {company.nextFollowUp ? (
+              <p className="mt-1.5 text-[10px] font-medium text-slate-500">Follow-up: <span className="font-semibold text-slate-700">{company.nextFollowUp}</span></p>
+            ) : null}
+            {company.createdAt ? (
+              <p className="mt-1 text-[10px] text-slate-400">
+                <RelativeTimestamp value={company.createdAt} prefix="Added " />
+              </p>
+            ) : null}
+          </button>
 
           {company.hasDocument || company.hasQuotation ? (
             <div className="mt-2 flex items-center justify-between rounded-md bg-teal-50 border border-teal-200/90 px-2 py-1 text-[10px] font-bold text-teal-900 shadow-2xs">
@@ -249,6 +252,7 @@ function CompanyCard({
                   onViewDoc?.(company);
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
               >
                 👁️ View
               </button>
@@ -262,6 +266,7 @@ function CompanyCard({
                 onSubmitHandoff?.(company);
               }}
               onPointerDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
               className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-50 border border-teal-200 py-1.5 text-[11px] font-bold text-teal-800 transition hover:bg-teal-100 cursor-pointer shadow-2xs"
             >
               <span>📄</span> Submit Quotation & Scope →
@@ -279,7 +284,7 @@ function CompanyCard({
               <span className="text-[9px] font-semibold text-emerald-600">Active</span>
             </div>
           ) : null}
-        </button>
+        </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           {company.intent ? (
             <span
@@ -651,7 +656,7 @@ export function Pipeline({
   const activeCompany = activeId ? (store.companies.find((c) => c.id === activeId) ?? null) : null;
 
   const today = istToday();
-  const filtersActive = pipelineFiltersAreActive(filters);
+  const filtersActive = pipelineFiltersAreActive(filters) || sourceFilter !== 'all' || unreadNotesOnly;
   const isNarrowedDown = filtersActive || (view !== 'All Companies' && view !== 'All Leads');
   const dateLabel =
     PIPELINE_DATE_RANGE_OPTIONS.find((o) => o.value === filters.dateRange)?.label ?? 'All Time';
@@ -968,7 +973,11 @@ export function Pipeline({
           <button
             type="button"
             data-testid="pipeline-clear-filters"
-            onClick={() => setFilters(DEFAULT_PIPELINE_FILTERS)}
+            onClick={() => {
+              setFilters(DEFAULT_PIPELINE_FILTERS);
+              setSourceFilter('all');
+              setUnreadNotesOnly(false);
+            }}
             className="text-xs font-bold text-teal-800 underline-offset-2 hover:underline cursor-pointer"
           >
             Clear filters
@@ -1129,6 +1138,8 @@ export function Pipeline({
               ? () => {
                   setView('All Leads');
                   setFilters(DEFAULT_PIPELINE_FILTERS);
+                  setSourceFilter('all');
+                  setUnreadNotesOnly(false);
                 }
               : () => setCreating(true)
           }
@@ -1210,7 +1221,7 @@ export function Pipeline({
             store={store}
             stages={stages}
             discoveryQuestions={discoveryQuestions}
-            initial={editing}
+            initial={store.companies.find((c) => c.id === editing.id) ?? editing}
             onDone={onCompanySaved}
             onOpenContact={(contact) => {
               setOpenContact(contact);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CrmStore } from '../hooks/useCrmStore';
 import {
   displayRole,
@@ -81,6 +81,16 @@ export function AdminClientFlow({
     void load();
   }, [load]);
 
+  const summaryKey = `${store.notepadSummary.totalUnreadCount}:${store.notepadSummary.items
+    .map((i) => `${i.companyId ?? i.contactId}:${i.totalCount}:${i.unreadCount}`)
+    .join(',')}`;
+  const prevSummaryKeyRef = useRef(summaryKey);
+  useEffect(() => {
+    if (prevSummaryKeyRef.current === summaryKey) return;
+    prevSummaryKeyRef.current = summaryKey;
+    void load();
+  }, [summaryKey, load]);
+
   const toggleInspect = async (client: AdminClientFlowItem) => {
     const next = expandedCompanyId === client.companyId ? null : client.companyId;
     setExpandedCompanyId(next);
@@ -109,7 +119,7 @@ export function AdminClientFlow({
   const totalUnread = clients.reduce((sum, c) => sum + c.unreadNotes, 0);
   const visibleClients = compact ? clients.slice(0, 8) : clients;
 
-  const uniqueStages = [...new Set(clients.map((c) => c.stage))].sort();
+  const uniqueStages = data?.stages ?? [...new Set(clients.map((c) => c.stage))].sort();
 
   return (
     <section
@@ -213,7 +223,7 @@ export function AdminClientFlow({
           type="search"
           value={searchDraft}
           onChange={(e) => setSearchDraft(e.target.value)}
-          placeholder="Search client, caller, source, or note…"
+          placeholder="Search client, caller, or source…"
           className={inputClass}
         />
         <select
@@ -452,7 +462,7 @@ export function AdminClientFlow({
                       ) : (
                         <ol className="max-h-72 space-y-2 overflow-y-auto pr-1 kanban-scroll">
                           {history.map((ev) => {
-                            const lines = activityDetailLines(ev);
+                            const lines = activityDetailLines(ev).filter((l) => l !== ev.summary);
                             return (
                               <li
                                 key={ev.id}

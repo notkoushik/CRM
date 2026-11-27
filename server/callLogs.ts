@@ -29,17 +29,23 @@ export function registerCallLogRoutes(app: Express, pool: Pool) {
 
     if (contactId) {
       const contact = await pool.query(
-        `SELECT ct.id, co.assigned_to FROM contacts ct LEFT JOIN companies co ON co.id=ct.company_id WHERE ct.id=$1`, [contactId]
+        `SELECT ct.id, ct.company_id, ct.created_by, co.assigned_to FROM contacts ct LEFT JOIN companies co ON co.id=ct.company_id WHERE ct.id=$1`, [contactId]
       );
-      if (!contact.rows[0] || !accessible(req, contact.rows[0].assigned_to)) {
+      const row = contact.rows[0];
+      const owner = row ? (row.company_id ? row.assigned_to : row.created_by) : null;
+      if (!row || !accessible(req, owner)) {
         res.status(404).json({ error: 'Call history not found.' });
+        return;
+      }
+      if (!row.company_id) {
+        res.json({ callLogs: [] });
         return;
       }
       const { rows } = await pool.query(
         `SELECT cl.*, u.name AS caller_name, co.assigned_to, co.company_name, ct.contact_name, ct.phone AS contact_phone
          FROM call_logs cl
          JOIN users u ON u.id=cl.caller_id
-         JOIN companies co ON co.id=cl.company_id
+         LEFT JOIN companies co ON co.id=cl.company_id
          LEFT JOIN contacts ct ON ct.id=cl.contact_id
          WHERE cl.contact_id=$1
          ORDER BY cl.occurred_at DESC, cl.created_at DESC`, [contactId]

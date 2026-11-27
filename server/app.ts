@@ -832,6 +832,15 @@ app.post('/api/companies', requireAuth, requireCallerOrAdmin, requireCsrf, async
       )
       : {};
   const hasDiscoveryCol = await companiesHaveDiscoveryAnswers();
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  let assignedTo = req.user!.sub;
+  if (isAdminRole(req.user!.role) && b.assignedTo !== undefined && b.assignedTo !== null && b.assignedTo !== '') {
+    if (typeof b.assignedTo !== 'string' || !UUID_RE.test(b.assignedTo)) {
+      res.status(400).json({ error: 'Invalid assignedTo user id.' });
+      return;
+    }
+    assignedTo = b.assignedTo;
+  }
   const { rows } = await pool.query(
     hasDiscoveryCol
       ? `
@@ -865,7 +874,7 @@ app.post('/api/companies', requireAuth, requireCallerOrAdmin, requireCsrf, async
         emptyToNull(b.intent),
         b.offeredPrice ?? null,
         b.primaryContactId ?? null,
-        req.user!.sub,
+        assignedTo,
         b.lastContacted ?? null,
         b.nextFollowUp ?? null,
         b.notes ?? '',
@@ -884,7 +893,7 @@ app.post('/api/companies', requireAuth, requireCallerOrAdmin, requireCsrf, async
         emptyToNull(b.intent),
         b.offeredPrice ?? null,
         b.primaryContactId ?? null,
-        req.user!.sub,
+        assignedTo,
         b.lastContacted ?? null,
         b.nextFollowUp ?? null,
         b.notes ?? '',
@@ -951,6 +960,16 @@ app.patch('/api/companies/:id', requireAuth, requireCallerOrAdmin, requireCsrf, 
   if (b.intent !== undefined) update.set('intent', emptyToNull(b.intent));
   if (b.offeredPrice !== undefined) update.set('offered_price', b.offeredPrice);
   if (b.primaryContactId !== undefined) update.set('primary_contact_id', b.primaryContactId);
+  if (b.assignedTo !== undefined && isAdminRole(req.user!.role)) {
+    if (b.assignedTo === null || b.assignedTo === '') {
+      update.set('assigned_to', null);
+    } else if (typeof b.assignedTo === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.assignedTo)) {
+      update.set('assigned_to', b.assignedTo);
+    } else {
+      res.status(400).json({ error: 'Invalid assignedTo user id.' });
+      return;
+    }
+  }
   if (b.lastContacted !== undefined) update.set('last_contacted', b.lastContacted);
   if (b.nextFollowUp !== undefined) update.set('next_follow_up', b.nextFollowUp);
   if (b.notes !== undefined) update.set('notes', b.notes);
@@ -1056,13 +1075,20 @@ app.patch('/api/companies/:id', requireAuth, requireCallerOrAdmin, requireCsrf, 
       payload: { name, from, to, note: to },
     });
     if (to && to.trim()) {
-      await createClientNote(pool, {
-        companyId: String(id),
-        authorId: uid,
-        authorRole: req.user!.role,
-        noteType: isAdminRole(req.user!.role) ? 'admin_instruction' : 'caller_update',
-        content: to.trim(),
-      });
+      const trimmed = to.trim();
+      const { rows: latestNote } = await pool.query(
+        `SELECT content FROM client_notes WHERE company_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+        [String(id)]
+      );
+      if (String(latestNote[0]?.content ?? '').trim() !== trimmed) {
+        await createClientNote(pool, {
+          companyId: String(id),
+          authorId: uid,
+          authorRole: req.user!.role,
+          noteType: isAdminRole(req.user!.role) ? 'admin_instruction' : 'caller_update',
+          content: trimmed,
+        });
+      }
     }
   }
   if (b.discoveryAnswers !== undefined && (await companiesHaveDiscoveryAnswers())) {
@@ -1206,6 +1232,7 @@ app.delete('/api/companies/:id', requireAuth, requireCsrf, requireAdmin, async (
     return;
   }
   const name = String(before.company_name);
+  await pool.query('UPDATE client_notes SET company_id = NULL WHERE company_id = $1 AND contact_id IS NOT NULL', [id]);
   await pool.query('UPDATE contacts SET company_id = NULL WHERE company_id = $1', [id]);
   await pool.query('DELETE FROM companies WHERE id = $1', [id]);
   await logActivity({
@@ -1491,23 +1518,6 @@ app.patch('/api/contacts/:id', requireAuth, requireCallerOrAdmin, requireCsrf, a
     );
   }
 
-  if (b.stage === 'Handoff Submitted' && b.stage !== before.stage) {
-    const { rows: docCheck } = await pool.query(
-      `SELECT EXISTS (
-         SELECT 1 FROM project_documents d
-         WHERE (d.company_id = $1
-                OR d.handoff_id IN (SELECT h.id FROM project_handoffs h WHERE h.company_id = $1)
-                OR d.project_id IN (SELECT p.id FROM projects p WHERE p.company_id = $1))
-           AND d.deleted_at IS NULL AND d.uploaded_at IS NOT NULL
-       ) AS has_doc`,
-      [id]
-    );
-    if (!docCheck[0]?.has_doc) {
-      res.status(400).json({ error: 'A quotation or scope document must be attached before moving a lead to Handoff Submitted.' });
-      return;
-    }
-  }
-
   if (update.isEmpty) {
     res.status(400).json({ error: 'No fields to update' });
     return;
@@ -1602,14 +1612,21 @@ app.patch('/api/contacts/:id', requireAuth, requireCallerOrAdmin, requireCsrf, a
         client
       );
       if (to && to.trim()) {
-        await createClientNote(client, {
-          companyId: contact.company_id ? String(contact.company_id) : null,
-          contactId: String(id),
-          authorId: uid,
-          authorRole: req.user!.role,
-          noteType: isAdminRole(req.user!.role) ? 'admin_instruction' : 'caller_update',
-          content: to.trim(),
-        });
+        const trimmed = to.trim();
+        const { rows: latestNote } = await client.query(
+          `SELECT content FROM client_notes WHERE contact_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+          [String(id)]
+        );
+        if (String(latestNote[0]?.content ?? '').trim() !== trimmed) {
+          await createClientNote(client, {
+            companyId: contact.company_id ? String(contact.company_id) : null,
+            contactId: String(id),
+            authorId: uid,
+            authorRole: req.user!.role,
+            noteType: isAdminRole(req.user!.role) ? 'admin_instruction' : 'caller_update',
+            content: trimmed,
+          });
+        }
       }
     }
 
@@ -1765,6 +1782,16 @@ app.post('/api/import/prospects', requireAuth, requireCallerOrAdmin, requireCsrf
     typeof req.body.defaultSource === 'string' ? req.body.defaultSource : ''
   );
 
+  const rawAssignedTo = req.body.assignedTo;
+  let importAssignedTo = req.user!.sub;
+  if (isAdminRole(req.user!.role) && rawAssignedTo !== undefined && rawAssignedTo !== null && rawAssignedTo !== '') {
+    if (typeof rawAssignedTo !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawAssignedTo)) {
+      res.status(400).json({ error: 'Invalid assignedTo user id.' });
+      return;
+    }
+    importAssignedTo = rawAssignedTo;
+  }
+
   if (!Array.isArray(rows) || rows.length === 0) {
     res.status(400).json({ error: 'No rows to import' });
     return;
@@ -1817,7 +1844,7 @@ app.post('/api/import/prospects', requireAuth, requireCallerOrAdmin, requireCsrf
             mapIndustry(row.industry),
             row.location ?? '',
             row.employees,
-            req.user!.sub,
+            importAssignedTo,
             todayIso(),
             `Imported ${todayIso()}`,
             rowSource,
@@ -1881,11 +1908,11 @@ app.post('/api/import/prospects', requireAuth, requireCallerOrAdmin, requireCsrf
         const ins = await client.query(
           `
           INSERT INTO contacts (
-            contact_name, company_id, role, phone, email, contact_status
-          ) VALUES ($1, $2, $3, $4, $5, 'Not Contacted')
+            contact_name, company_id, role, phone, email, contact_status, created_by
+          ) VALUES ($1, $2, $3, $4, $5, 'Not Contacted', $6)
           RETURNING *
           `,
-          [capitalizeName(row.prospectName), company.id, row.jobTitle ?? '', row.phone ?? '', email]
+          [capitalizeName(row.prospectName), company.id, row.jobTitle ?? '', row.phone ?? '', email, req.user!.sub]
         );
         contactRows.unshift(ins.rows[0]);
         if (email) emailSet.add(email);
