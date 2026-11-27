@@ -189,15 +189,6 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
     saveContactFilters(sessionStorageOrNull(), filters);
   }, [filters]);
 
-  useEffect(() => {
-    const visible = new Set(sorted.map((t) => t.id));
-    setSelectedIds((prev) => {
-      if (prev.size === 0) return prev;
-      const next = new Set([...prev].filter((id) => visible.has(id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [sorted]);
-
   const openContact = (c: Contact) => {
     setEditing(c);
     logViewEvent('contact.opened', c.id, c.contactName);
@@ -273,6 +264,15 @@ export function Contacts({ store, contactStatuses, stages, userRole, currentUser
     });
     return list;
   }, [filtered, sortKey, sortDir, store]);
+
+  useEffect(() => {
+    const visible = new Set(sorted.map((t) => t.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const next = new Set([...prev].filter((id) => visible.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [sorted]);
 
   const insights = useMemo(
     () => buildContactInsights(filtered, store.companies),

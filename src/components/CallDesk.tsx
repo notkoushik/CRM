@@ -83,7 +83,6 @@ export function CallDesk({
       ? valid
       : ['Interested', 'Follow-up Required', 'Connected - Future Follow-up', "Didn't Pick", 'Not Interested'];
   }, [contactStatuses]);
-  const showFollowUp = !["Didn't Pick", 'No Answer', 'Not Interested', 'Wrong Number', 'Wrong/Bad Number'].includes(inCallOutcome);
   const isElevated = userRole === 'admin' || userRole === 'founder';
   const [sdrs, setSdrs] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedAgentId, setSelectedAgentId] = useState('all');
@@ -93,6 +92,7 @@ export function CallDesk({
   const [callSeconds, setCallSeconds] = useState(0);
   const [callPhase, setCallPhase] = useState<'ringing_agent' | 'connecting_customer' | 'connected'>('ringing_agent');
   const [inCallOutcome, setInCallOutcome] = useState('Interested');
+  const showFollowUp = !["Didn't Pick", 'No Answer', 'Not Interested', 'Wrong Number', 'Wrong/Bad Number'].includes(inCallOutcome);
   const [inCallNotes, setInCallNotes] = useState('');
   const [inCallFollowUp, setInCallFollowUp] = useState('');
   const [startingCallContactId, setStartingCallContactId] = useState<string | null>(null);

@@ -46,7 +46,7 @@ export async function fetchContactCallLog(contactId: string) {
   );
 }
 
-function istDate(iso: string): string {
+export function istDate(iso: string): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: IST_TZ,
     year: 'numeric',

@@ -81,8 +81,8 @@ export function AdminClientFlow({
     void load();
   }, [load]);
 
-  const summaryKey = `${store.notepadSummary.totalUnreadCount}:${store.notepadSummary.items
-    .map((i) => `${i.companyId ?? i.contactId}:${i.totalCount}:${i.unreadCount}`)
+  const summaryKey = `${store.notepadSummary.totalUnreadCount}:${store.notepadSummary.recentUnread
+    .map((i) => `${i.companyId ?? i.contactId}:${i.unreadCount}`)
     .join(',')}`;
   const prevSummaryKeyRef = useRef(summaryKey);
   useEffect(() => {

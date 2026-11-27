@@ -118,7 +118,7 @@ export function CompanyForm({
       .then((res) => {
         if (!cancelled) {
           setAssignableUsers(
-            res.users.filter((u) => u.active && (u.role === 'sdr' || u.role === 'admin' || u.role === 'founder'))
+            res.users.filter((u) => u.role === 'sdr' || u.role === 'admin' || u.role === 'founder')
           );
         }
       })

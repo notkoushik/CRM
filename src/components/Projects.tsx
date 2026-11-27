@@ -258,7 +258,6 @@ export function HandoffsPage({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [review, setReview] = useState<Record<string, { developerId: string; reason: string }>>({});
   const [loading, setLoading] = useState(true);
-  const [hasProjectDocs, setHasProjectDocs] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
