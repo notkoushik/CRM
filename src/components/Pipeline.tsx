@@ -52,6 +52,8 @@ import { CompanyForm } from './CompanyForm';
 import { ContactForm } from './ContactForm';
 import { SubmitHandoffModal } from './SubmitHandoffModal';
 import { DocumentViewerModal } from './DocumentViewerModal';
+import { NotepadTriggerButton } from './ClientNotepad';
+import { normalizeSourceLabel, sourceBadgeStyle } from '../lib/sources';
 import {
   EmptyState,
   FilterChip,
@@ -71,6 +73,8 @@ interface PipelineProps {
   openCompanyId?: string | null;
   onOpenCompanyIdConsumed?: () => void;
   onEditingCompanyChange?: (companyId: string | null) => void;
+  userRole?: string;
+  currentUserId?: string;
 }
 
 function resolveDropStage(
@@ -104,6 +108,7 @@ const PROGRESS_TONE: Record<CompanyProgress, string> = {
 
 /** `contacts` are this company's contacts only. */
 function CompanyCard({
+  store,
   company,
   contacts,
   stages,
@@ -113,6 +118,7 @@ function CompanyCard({
   onSubmitHandoff,
   onViewDoc,
 }: {
+  store?: CrmStore;
   company: Company;
   contacts: Contact[];
   stages: readonly string[];
@@ -126,6 +132,8 @@ function CompanyCard({
   const trail = buildChampionTrail(findChampion(contacts, company.id));
   const progress = companyProgress(company, contacts, stages);
   const summary = companyContactSummary(contacts);
+  const notepadMeta = store?.getNotepadMeta({ companyId: company.id }) ?? null;
+  const sourceLabel = normalizeSourceLabel(company.sourceLink);
 
   return (
     <div
@@ -151,9 +159,12 @@ function CompanyCard({
             data-company-id={company.id}
             className="mt-2 flex flex-wrap items-center gap-1.5"
           >
-            {company.sourceLink ? (
-              <span className="rounded-md bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700" title={`Lead Source: ${company.sourceLink}`}>
-                📢 {company.sourceLink}
+            {sourceLabel ? (
+              <span
+                className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${sourceBadgeStyle(sourceLabel)}`}
+                title={`Lead Source: ${sourceLabel}`}
+              >
+                {sourceLabel}
               </span>
             ) : null}
             <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
@@ -206,6 +217,14 @@ function CompanyCard({
               {trail.followUp ? (
                 <p className="text-[10px] text-slate-500">{trail.followUp}</p>
               ) : null}
+            </div>
+          ) : null}
+          {notepadMeta && notepadMeta.unreadCount > 0 && notepadMeta.lastPreview ? (
+            <div className="mt-2 rounded-md border border-rose-200 bg-rose-50/70 px-2 py-1.5 text-[10px] text-rose-900">
+              <p className="font-bold">
+                New note from {notepadMeta.lastAuthorName ?? 'Team'}:
+              </p>
+              <p className="line-clamp-2 text-rose-800">{notepadMeta.lastPreview}</p>
             </div>
           ) : null}
           {company.nextFollowUp ? (
@@ -269,6 +288,15 @@ function CompanyCard({
               {company.intent}
             </span>
           ) : null}
+          {store ? (
+            <NotepadTriggerButton
+              store={store}
+              companyId={company.id}
+              title={company.companyName}
+              subtitle={`${company.stage}${sourceLabel ? ` · ${sourceLabel}` : ''}`}
+              compact
+            />
+          ) : null}
           <span
             className="flex h-6 w-6 items-center justify-center rounded-md text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
             title="Drag card to move stage"
@@ -282,6 +310,7 @@ function CompanyCard({
 }
 
 function DraggableCard({
+  store,
   company,
   contacts,
   stages,
@@ -290,6 +319,7 @@ function DraggableCard({
   onSubmitHandoff,
   onViewDoc,
 }: {
+  store: CrmStore;
   company: Company;
   contacts: Contact[];
   stages: readonly string[];
@@ -316,6 +346,7 @@ function DraggableCard({
       {...attributes}
     >
       <CompanyCard
+        store={store}
         company={company}
         contacts={contacts}
         stages={stages}
@@ -330,6 +361,7 @@ function DraggableCard({
 }
 
 function KanbanColumn({
+  store,
   stage,
   companies,
   byCompany,
@@ -339,6 +371,7 @@ function KanbanColumn({
   onSubmitHandoff,
   onViewDoc,
 }: {
+  store: CrmStore;
   stage: Stage;
   companies: Company[];
   byCompany: Map<string, Contact[]>;
@@ -367,6 +400,7 @@ function KanbanColumn({
         {companies.map((c) => (
           <DraggableCard
             key={c.id}
+            store={store}
             company={c}
             contacts={byCompany.get(c.id) ?? []}
             stages={stages}
@@ -394,12 +428,16 @@ export function Pipeline({
   openCompanyId = null,
   onOpenCompanyIdConsumed,
   onEditingCompanyChange,
+  userRole,
+  currentUserId,
 }: PipelineProps) {
   const [saved] = useState(() => loadPipelineState(sessionStorageOrNull()));
   const [view, setView] = useState<PipelineView>(
     saved.view === 'All Companies' ? 'All Leads' : saved.view
   );
   const [filters, setFilters] = useState<PipelineFilters>(saved.filters);
+  const [sourceFilter, setSourceFilter] = useState<string>('all');
+  const [unreadNotesOnly, setUnreadNotesOnly] = useState(false);
   const [searchDraft, setSearchDraft] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [suggestOpen, setSuggestOpen] = useState(false);
@@ -478,10 +516,36 @@ export function Pipeline({
     [store.contacts, stages, byCompany]
   );
 
-  const filtered = useMemo(
+  const baseFiltered = useMemo(
     () => applyPipelineFilters(store.companies, view, filters, undefined, progressCtx),
     [store.companies, view, filters, progressCtx]
   );
+
+  const sourceOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of store.companies) {
+      const label = normalizeSourceLabel(c.sourceLink) || 'Direct / Unspecified';
+      set.add(label);
+    }
+    return [
+      { value: 'all', label: 'All Sources' },
+      ...[...set].sort().map((s) => ({ value: s, label: s })),
+    ];
+  }, [store.companies]);
+
+  const filtered = useMemo(() => {
+    return baseFiltered.filter((c) => {
+      if (sourceFilter !== 'all') {
+        const label = normalizeSourceLabel(c.sourceLink) || 'Direct / Unspecified';
+        if (label !== sourceFilter) return false;
+      }
+      if (unreadNotesOnly) {
+        const meta = store.getNotepadMeta({ companyId: c.id });
+        if (!meta || meta.unreadCount <= 0) return false;
+      }
+      return true;
+    });
+  }, [baseFiltered, sourceFilter, unreadNotesOnly, store]);
 
   // Chip counts ignore their own filter so each chip shows what clicking it would give.
   const progressCounts = useMemo(() => {
@@ -750,6 +814,28 @@ export function Pipeline({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <FilterDropdown
+            data-testid="pipeline-source-filter"
+            label="Source"
+            value={sourceFilter}
+            options={sourceOptions}
+            active={sourceFilter !== 'all'}
+            onChange={(v) => setSourceFilter(String(v))}
+          />
+          <button
+            type="button"
+            onClick={() => setUnreadNotesOnly((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${
+              unreadNotesOnly
+                ? 'border-rose-600 bg-rose-600 text-white'
+                : store.notepadSummary.unreadClientsCount > 0
+                  ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${unreadNotesOnly ? 'bg-white' : 'bg-rose-500'}`} />
+            Unread Notes ({store.notepadSummary.unreadClientsCount})
+          </button>
           <FilterDropdown
             data-testid="pipeline-date-range"
             label="Added"
@@ -1060,6 +1146,7 @@ export function Pipeline({
             {boardStages.map((stage) => (
               <KanbanColumn
                 key={stage}
+                store={store}
                 stage={stage}
                 companies={byStage.get(stage) ?? []}
                 byCompany={byCompany}
@@ -1106,6 +1193,8 @@ export function Pipeline({
           stages={stages}
           discoveryQuestions={discoveryQuestions}
           onDone={() => setCreating(false)}
+          userRole={userRole}
+          currentUserId={currentUserId}
         />
       </Modal>
 
@@ -1127,6 +1216,8 @@ export function Pipeline({
               setOpenContact(contact);
               logViewEvent('contact.opened', contact.id, contact.contactName);
             }}
+            userRole={userRole}
+            currentUserId={currentUserId}
           />
         ) : null}
       </Modal>
@@ -1145,6 +1236,8 @@ export function Pipeline({
             stages={stages}
             initial={store.contacts.find((t) => t.id === openContact.id) ?? openContact}
             onDone={() => setOpenContact(null)}
+            userRole={userRole}
+            currentUserId={currentUserId}
           />
         ) : null}
       </Modal>

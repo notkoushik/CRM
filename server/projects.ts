@@ -7,6 +7,7 @@ import { isAdminRole, requireAdmin, requireAuth, requireCallerOrAdmin, requireCs
 import { canAccessCompany } from './access.js';
 import { config } from './config.js';
 import { logActivity } from './activity.js';
+import { createClientNote } from './notepad.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DOC_TYPES = new Set([
@@ -296,6 +297,16 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
       [leadId]
     );
     await logWorkflow(pool, req.user!.sub, req.user!.sid, 'handoff.submitted', 'Project handoff submitted', id, { leadId });
+    const comments = text(body.additionalComments);
+    await createClientNote(pool, {
+      companyId: leadId,
+      authorId: req.user!.sub,
+      authorRole: req.user!.role,
+      noteType: 'handoff',
+      content: comments
+        ? `[Handoff Submitted · ${title}] ${comments}`
+        : `[Handoff Submitted] ${title} submitted for Admin review.`,
+    });
     const { rows: full } = await pool.query(`${HANDOFF_SELECT} WHERE h.id = $1`, [id]);
     res.status(201).json({ handoff: handoffDto(full[0]) });
   });
@@ -368,6 +379,13 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
           [status, reason, req.user!.sub, id]
         );
         await logWorkflow(client, req.user!.sub, req.user!.sid, `handoff.${status}`, `Handoff ${status.replace('_', ' ')}`, id, { reason });
+        await createClientNote(client, {
+          companyId: String(h.company_id),
+          authorId: req.user!.sub,
+          authorRole: req.user!.role,
+          noteType: 'handoff',
+          content: `[Handoff ${status === 'rejected' ? 'Rejected' : 'Needs Clarification'}] ${reason}`,
+        });
         await client.query('COMMIT');
         res.json({ status });
         return;
@@ -403,6 +421,15 @@ export function registerProjectRoutes(app: Express, pool: Pool) {
         [projectId, req.user!.sub]
       );
       await logWorkflow(client, req.user!.sub, req.user!.sid, 'handoff.converted', 'Handoff approved and assigned', id, { projectId, developerId });
+      await createClientNote(client, {
+        companyId: String(h.company_id),
+        authorId: req.user!.sub,
+        authorRole: req.user!.role,
+        noteType: 'handoff',
+        content: reason
+          ? `[Handoff Approved] ${reason}`
+          : `[Handoff Approved] Project "${String(h.project_title)}" approved and assigned to Developer.`,
+      });
       await client.query('COMMIT');
       const project = await loadProject(pool, projectId);
       res.json({ status: 'converted', project: project ? projectDto(project, req.user!.role) : null });

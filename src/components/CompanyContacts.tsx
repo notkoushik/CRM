@@ -3,6 +3,7 @@ import type { Contact } from '../types';
 import type { CrmStore } from '../hooks/useCrmStore';
 import { statusColor } from '../lib/views';
 import { companyContactSummary, isDialed, needsWhatsApp } from '../lib/progress';
+import { NotepadTriggerButton } from './ClientNotepad';
 
 /**
  * Every contact on a company with its latest state, so the company view answers
@@ -141,16 +142,25 @@ export function CompanyContacts({
                       </label>
                     </td>
                     <td className="px-3 py-2.5 text-right">
-                      {onOpenContact ? (
-                        <button
-                          type="button"
-                          data-testid="company-contact-open"
-                          onClick={() => onOpenContact(t)}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-teal-800 shadow-2xs hover:bg-teal-50 hover:border-teal-300 transition cursor-pointer"
-                        >
-                          View Contact
-                        </button>
-                      ) : null}
+                      <div className="inline-flex items-center gap-1.5">
+                        <NotepadTriggerButton
+                          store={store}
+                          companyId={companyId}
+                          contactId={t.id}
+                          title={t.contactName}
+                          compact
+                        />
+                        {onOpenContact ? (
+                          <button
+                            type="button"
+                            data-testid="company-contact-open"
+                            onClick={() => onOpenContact(t)}
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-teal-800 shadow-2xs hover:bg-teal-50 hover:border-teal-300 transition cursor-pointer"
+                          >
+                            View Contact
+                          </button>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 );

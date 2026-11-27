@@ -4,6 +4,9 @@ import type { CrmUser, Page } from '../types';
 import { api } from '../lib/api';
 import type { Project } from '../lib/projects';
 import { btnPrimary, btnGhost, inputClass } from './ui';
+import { AdminClientFlow } from './AdminClientFlow';
+import { NotepadTriggerButton, NotificationDot } from './ClientNotepad';
+import { sourceBadgeStyle, sourceDisplayLabel } from '../lib/sources';
 
 interface DashboardProps {
   store: CrmStore;
@@ -11,6 +14,7 @@ interface DashboardProps {
   canManageUsers?: boolean;
   brandName?: string;
   userRole?: string;
+  currentUserId?: string;
 }
 
 export function Dashboard({
@@ -19,6 +23,7 @@ export function Dashboard({
   canManageUsers,
   brandName = 'Skylance CRM',
   userRole,
+  currentUserId,
 }: DashboardProps) {
   const { metrics } = store;
   const today = new Date().toISOString().slice(0, 10);
@@ -212,9 +217,17 @@ export function Dashboard({
                     <span className="rounded-md bg-teal-50 border border-teal-200 px-2 py-0.5 text-[11px] font-bold text-teal-800">
                       {p.clientBusiness || 'Converted Lead'}
                     </span>
-                    <span className="text-[11px] text-slate-400 font-medium">
-                      {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(p.createdAt))}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <NotepadTriggerButton
+                        store={store}
+                        companyId={p.leadId}
+                        title={p.clientBusiness || p.title}
+                        compact
+                      />
+                      <span className="text-[11px] text-slate-400 font-medium">
+                        {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(p.createdAt))}
+                      </span>
+                    </div>
                   </div>
                   <h3 className="mt-2 text-sm font-bold text-slate-900">{p.title}</h3>
                   <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/80 p-2.5 text-xs text-amber-950 font-medium">
@@ -252,6 +265,73 @@ export function Dashboard({
             ))}
           </div>
         </section>
+      ) : null}
+
+      {/* Caller: Unread Admin Notepad Updates Banner */}
+      {isCaller && store.notepadSummary.recentUnread.length > 0 ? (
+        <section className="rounded-2xl border-2 border-rose-200 bg-rose-50/60 p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-200/70 pb-3">
+            <div className="flex items-center gap-2.5">
+              <NotificationDot count={store.notepadSummary.totalUnreadCount} />
+              <div>
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-rose-950">
+                  New Notepad Updates from Admin ({store.notepadSummary.totalUnreadCount})
+                </h2>
+                <p className="text-xs text-rose-800">
+                  Admin left updates on these clients — open each Notepad to read and clear the notification dot.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {store.notepadSummary.recentUnread.slice(0, 6).map((u) => (
+              <div
+                key={`${u.scopeType}:${u.scopeId}`}
+                className="flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-white p-3.5 shadow-2xs"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <NotificationDot size="xs" />
+                    <p className="truncate text-sm font-bold text-slate-900">
+                      {u.companyName ?? u.contactName ?? 'Client'}
+                    </p>
+                    {u.sourceLink ? (
+                      <span
+                        className={`rounded border px-1.5 py-0.2 text-[10px] font-bold ${sourceBadgeStyle(
+                          u.sourceLink
+                        )}`}
+                      >
+                        {u.sourceLink}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    From <strong className="text-slate-700">{u.lastAuthorName}</strong>
+                  </p>
+                  <p className="line-clamp-2 text-xs text-slate-700">{u.lastPreview}</p>
+                </div>
+                <NotepadTriggerButton
+                  store={store}
+                  companyId={u.companyId}
+                  contactId={u.contactId}
+                  title={u.companyName ?? u.contactName ?? 'Client'}
+                  compact
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Admin: Complete Caller-to-Client Flow & CRM Source Breakdown */}
+      {isAdmin ? (
+        <AdminClientFlow
+          store={store}
+          userRole={userRole}
+          currentUserId={currentUserId}
+          compact
+          onOpenLead={(companyId) => onNavigate('pipeline', companyId)}
+        />
       ) : null}
 
       {/* Primary KPI Metrics */}
@@ -325,20 +405,40 @@ export function Dashboard({
             {dueToday.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-4 py-3.5 hover:bg-slate-50/50 px-2 rounded-lg transition">
                 <div>
-                  <p className="text-sm font-bold text-slate-900">{c.companyName}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-bold text-slate-900">{c.companyName}</p>
+                    {c.sourceLink ? (
+                      <span
+                        className={`rounded border px-1.5 py-0.2 text-[10px] font-bold ${sourceBadgeStyle(
+                          c.sourceLink
+                        )}`}
+                      >
+                        {sourceDisplayLabel(c.sourceLink)}
+                      </span>
+                    ) : null}
+                  </div>
                   <p className="mt-0.5 text-xs text-slate-500">
                     <span className="inline-block rounded-sm bg-slate-100 px-1.5 py-0.2 font-medium text-slate-700">{c.stage}</span>
                     {c.intent ? ` · Intent: ${c.intent}` : ''}
                     {c.location ? ` · ${c.location}` : ''}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="rounded-lg bg-teal-50 border border-teal-200 px-3 py-1.5 text-xs font-bold text-teal-800 transition hover:bg-teal-100 cursor-pointer"
-                  onClick={() => onNavigate('pipeline', c.id)}
-                >
-                  Open Lead →
-                </button>
+                <div className="flex items-center gap-2">
+                  <NotepadTriggerButton
+                    store={store}
+                    companyId={c.id}
+                    title={c.companyName}
+                    subtitle={c.stage}
+                    compact
+                  />
+                  <button
+                    type="button"
+                    className="rounded-lg bg-teal-50 border border-teal-200 px-3 py-1.5 text-xs font-bold text-teal-800 transition hover:bg-teal-100 cursor-pointer"
+                    onClick={() => onNavigate('pipeline', c.id)}
+                  >
+                    Open Lead →
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

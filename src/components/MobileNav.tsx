@@ -1,10 +1,12 @@
 import type { Page } from '../types';
 import { navItemsForRole } from '../lib/nav';
+import { NotificationDot } from './ClientNotepad';
 
 interface MobileNavProps {
   page: Page;
   onNavigate: (page: Page) => void;
   userRole?: string;
+  unreadNotepadCount?: number;
 }
 
 function NavIcon({ page }: { page: Page }) {
@@ -94,7 +96,7 @@ function NavIcon({ page }: { page: Page }) {
   }
 }
 
-export function MobileNav({ page, onNavigate, userRole }: MobileNavProps) {
+export function MobileNav({ page, onNavigate, userRole, unreadNotepadCount = 0 }: MobileNavProps) {
   const items = navItemsForRole(userRole);
 
   return (
@@ -106,6 +108,7 @@ export function MobileNav({ page, onNavigate, userRole }: MobileNavProps) {
       <div className="mx-auto flex min-w-max justify-around">
         {items.map((item) => {
           const active = page === item.id;
+          const showDot = unreadNotepadCount > 0 && (item.id === 'pipeline' || item.id === 'calls');
           return (
             <button
               key={item.id}
@@ -117,11 +120,16 @@ export function MobileNav({ page, onNavigate, userRole }: MobileNavProps) {
               }`}
             >
               <span
-                className={`flex h-8 w-8 items-center justify-center rounded-md transition ${
+                className={`relative flex h-8 w-8 items-center justify-center rounded-md transition ${
                   active ? 'bg-teal-50 text-teal-700' : 'text-stone-500'
                 }`}
               >
                 <NavIcon page={item.id} />
+                {showDot ? (
+                  <span className="absolute -top-0.5 -right-0.5">
+                    <NotificationDot size="xs" count={unreadNotepadCount} />
+                  </span>
+                ) : null}
               </span>
               <span>{item.short}</span>
             </button>

@@ -11,6 +11,9 @@ import {
   type TimelineEvent,
 } from '../lib/activity';
 import { DayActivityStrip } from './DayActivityStrip';
+import { AdminClientFlow } from './AdminClientFlow';
+import { NotepadTriggerButton } from './ClientNotepad';
+import type { CrmStore } from '../hooks/useCrmStore';
 import { btnGhost, inputClass } from './ui';
 
 interface RecordedCallItem {
@@ -155,7 +158,17 @@ function ActivityFeed({ events, multiDay }: { events: TimelineEvent[]; multiDay:
   );
 }
 
-export function SdrActivity() {
+export function SdrActivity({
+  store,
+  userRole,
+  currentUserId,
+  onOpenLead,
+}: {
+  store?: CrmStore;
+  userRole?: string;
+  currentUserId?: string;
+  onOpenLead?: (companyId: string) => void;
+} = {}) {
   const [sdrs, setSdrs] = useState<ActivitySdr[]>([]);
   const [userId, setUserId] = useState('all');
   const today = todayIstIso();
@@ -527,6 +540,15 @@ export function SdrActivity() {
                   </div>
 
                   <div className="flex items-center gap-3 text-slate-400 text-[11px]">
+                    {store ? (
+                      <NotepadTriggerButton
+                        store={store}
+                        companyId={call.leadId}
+                        contactId={call.contactId}
+                        title={call.companyName || call.contactName}
+                        compact
+                      />
+                    ) : null}
                     <span>Agent: <strong className="text-slate-800 font-semibold">{call.callerName}</strong></span>
                     <span>·</span>
                     <time dateTime={call.occurredAt}>
@@ -593,6 +615,15 @@ export function SdrActivity() {
           <ActivityFeed events={events} multiDay={!singleDay} />
         </div>
       </section>
+
+      {store ? (
+        <AdminClientFlow
+          store={store}
+          userRole={userRole}
+          currentUserId={currentUserId}
+          onOpenLead={onOpenLead}
+        />
+      ) : null}
     </div>
   );
 }

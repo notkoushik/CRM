@@ -8,6 +8,7 @@ import {
   parseProspectPaste,
   previewByCompany,
 } from '../lib/importProspects';
+import { CRM_SOURCE_PRESETS } from '../lib/sources';
 import { Field, btnPrimary, btnGhost, inputClass } from './ui';
 
 interface ImportLeadsProps {
@@ -34,6 +35,7 @@ const emptySingle = {
   location: '',
   employees: '',
   industry: '',
+  sourceLink: 'Cold Outreach / Import',
 };
 
 function formatResult(result: {
@@ -52,6 +54,7 @@ export function ImportLeads({ store }: ImportLeadsProps) {
   const [fileRows, setFileRows] = useState<ProspectRow[]>([]);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
   const [single, setSingle] = useState(emptySingle);
+  const [bulkDefaultSource, setBulkDefaultSource] = useState('Cold Outreach / Import');
   const [lastResult, setLastResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -74,7 +77,7 @@ export function ImportLeads({ store }: ImportLeadsProps) {
     }
     setBusy(true);
     try {
-      const result = await store.importProspects(bulkRows);
+      const result = await store.importProspects(bulkRows, bulkDefaultSource);
       setLastResult({ message: formatResult(result), ok: true });
       setText('');
       setFileName(null);
@@ -107,8 +110,9 @@ export function ImportLeads({ store }: ImportLeadsProps) {
           ? Number(single.employees.replace(/[^0-9]/g, '')) || null
           : null,
         industry: single.industry.trim(),
+        sourceLink: single.sourceLink.trim() || 'Cold Outreach / Import',
       };
-      const result = await store.importProspects([row]);
+      const result = await store.importProspects([row], single.sourceLink.trim() || 'Cold Outreach / Import');
       setLastResult({ message: formatResult(result), ok: true });
       setSingle(emptySingle);
     } catch (err) {
@@ -291,13 +295,26 @@ export function ImportLeads({ store }: ImportLeadsProps) {
                 placeholder="e.g. 25"
               />
             </Field>
-            <Field label="Industry" className="sm:col-span-2">
+            <Field label="Industry">
               <input
                 className={inputClass}
                 value={single.industry}
                 onChange={(e) => setSingle((s) => ({ ...s, industry: e.target.value }))}
                 placeholder="Healthcare, Real Estate, E-commerce…"
               />
+            </Field>
+            <Field label="CRM Lead Source">
+              <select
+                className={inputClass}
+                value={single.sourceLink}
+                onChange={(e) => setSingle((s) => ({ ...s, sourceLink: e.target.value }))}
+              >
+                {CRM_SOURCE_PRESETS.map((src) => (
+                  <option key={src} value={src}>
+                    {src}
+                  </option>
+                ))}
+              </select>
             </Field>
           </div>
           <button type="submit" className={btnPrimary} disabled={busy}>
@@ -333,6 +350,22 @@ export function ImportLeads({ store }: ImportLeadsProps) {
                   Loaded: {fileName} ({fileRows.length} rows)
                 </span>
               ) : null}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+              <Field label="Default CRM Lead Source (when Source column is blank)" className="w-full sm:w-64">
+                <select
+                  className={inputClass}
+                  value={bulkDefaultSource}
+                  onChange={(e) => setBulkDefaultSource(e.target.value)}
+                >
+                  {CRM_SOURCE_PRESETS.map((src) => (
+                    <option key={src} value={src}>
+                      {src}
+                    </option>
+                  ))}
+                </select>
+              </Field>
             </div>
 
             <label className="mt-4 block text-xs font-bold uppercase tracking-wider text-slate-500">

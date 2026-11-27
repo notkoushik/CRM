@@ -145,6 +145,7 @@ function cellsToProspect(cells: string[], lineNo: number): { row?: ProspectRow; 
   const location = cells[5] ?? '';
   const employees = parseEmployees(cells[6] ?? '');
   const industry = cells[7] ?? '';
+  const sourceLink = (cells[8] ?? '').trim();
 
   if (!company.trim() || !prospectName.trim()) {
     return { error: `Line ${lineNo}: missing company or prospect name — skipped.` };
@@ -160,12 +161,13 @@ function cellsToProspect(cells: string[], lineNo: number): { row?: ProspectRow; 
       location: location.trim(),
       employees,
       industry: industry.trim(),
+      ...(sourceLink ? { sourceLink } : {}),
     },
   };
 }
 
 export const PROSPECT_TEMPLATE_CSV =
-  'Company,Prospect Name,Job Title,Email,Phone,Location,Employees,Industry\n';
+  'Company,Prospect Name,Job Title,Email,Phone,Location,Employees,Industry,Source\n';
 
 export function previewByCompany(rows: ProspectRow[]): { company: string; count: number }[] {
   const map = new Map<string, number>();

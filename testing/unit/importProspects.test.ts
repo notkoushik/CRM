@@ -59,6 +59,15 @@ Northwind Health\tJordan Sample\tCEO\tjordan@northwind-health.example+1\t+1 555 
     expect(mapIndustry(rows[2]?.industry ?? '')).toBe('Healthcare');
   });
 
+  it('parses optional 9th Source column when present', () => {
+    const withSource = `Company\tProspect Name\tJob Title\tEmail\tPhone\tLocation\tEmployees\tIndustry\tSource
+Acme\tPat\tCEO\tpat@acme.example\t+91 9999999999\tBLR\t20\tSaaS\tInstagram Ad`;
+    const { rows, errors } = parseProspectPaste(withSource);
+    expect(errors).toEqual([]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.sourceLink).toBe('Instagram Ad');
+  });
+
   it('skips rows with too few columns', () => {
     const { rows, errors } = parseProspectPaste('Only,Two,Cols\n');
     expect(rows).toEqual([]);

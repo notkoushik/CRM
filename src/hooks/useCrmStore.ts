@@ -2,8 +2,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { resolveAutoMoveStage } from '../lib/championSync';
 import { carryStatusHistory } from '../lib/callLog';
+import {
+  EMPTY_NOTEPAD_SUMMARY,
+  fetchNotepadUnread,
+  postMarkNotepadRead,
+  type NotepadTarget,
+} from '../lib/notepad';
 import { canDeleteRecords } from '../types';
-import type { Company, Contact, ContactStatus, ImportResult, ProspectRow, Stage } from '../types';
+import type {
+  Company,
+  Contact,
+  ContactStatus,
+  ImportResult,
+  NotepadScopeMeta,
+  NotepadSummaryResponse,
+  ProspectRow,
+  Stage,
+} from '../types';
 
 interface StoreState {
   companies: Company[];
@@ -93,8 +108,25 @@ export function applyChampionAutoMove(
 export function useCrmStore(enabled: boolean, userRole?: string) {
   const [state, setState] = useState<StoreState>({ companies: [], contacts: [] });
   const [metrics, setMetrics] = useState<Metrics>(emptyMetrics);
+  const [notepadSummary, setNotepadSummary] = useState<NotepadSummaryResponse>(EMPTY_NOTEPAD_SUMMARY);
+  const [activeNotepadTarget, setActiveNotepadTarget] = useState<NotepadTarget | null>(null);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
+
+  const canUseNotepad = userRole !== 'developer';
+
+  const refreshNotepadSummary = useCallback(async () => {
+    if (!enabled || !canUseNotepad) {
+      setNotepadSummary(EMPTY_NOTEPAD_SUMMARY);
+      return;
+    }
+    try {
+      const summary = await fetchNotepadUnread();
+      setNotepadSummary(summary);
+    } catch {
+      // Non-fatal: keep existing summary if offline/transient failure
+    }
+  }, [enabled, canUseNotepad]);
 
   const refreshMetrics = useCallback(async () => {
     setMetrics(await api<Metrics>('/api/metrics'));
@@ -107,12 +139,15 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
     ]);
     setState({ companies: boot.companies, contacts: boot.contacts });
     setMetrics(m);
-  }, []);
+    void refreshNotepadSummary();
+  }, [refreshNotepadSummary]);
 
   useEffect(() => {
     if (!enabled) {
       setState({ companies: [], contacts: [] });
       setMetrics(emptyMetrics);
+      setNotepadSummary(EMPTY_NOTEPAD_SUMMARY);
+      setActiveNotepadTarget(null);
       setLoading(false);
       return;
     }
@@ -123,6 +158,15 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
       .finally(() => setLoading(false));
   }, [enabled, refresh]);
 
+  // Periodically poll unread notepad notifications so Admin/Caller see dots promptly.
+  useEffect(() => {
+    if (!enabled || !canUseNotepad) return;
+    const id = window.setInterval(() => {
+      void refreshNotepadSummary();
+    }, 20_000);
+    return () => window.clearInterval(id);
+  }, [enabled, canUseNotepad, refreshNotepadSummary]);
+
   const addCompany = useCallback(
     async (partial: Partial<Company> & { companyName: string }) => {
       const company = await api<Company>('/api/companies', {
@@ -131,9 +175,10 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
       });
       setState((s) => ({ ...s, companies: [company, ...s.companies] }));
       await refreshMetrics();
+      void refreshNotepadSummary();
       return company;
     },
-    [refreshMetrics]
+    [refreshMetrics, refreshNotepadSummary]
   );
 
   const updateCompany = useCallback(
@@ -147,8 +192,9 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
         companies: s.companies.map((c) => (c.id === id ? company : c)),
       }));
       await refreshMetrics();
+      if (patch.notes !== undefined) void refreshNotepadSummary();
     },
-    [refreshMetrics]
+    [refreshMetrics, refreshNotepadSummary]
   );
 
   const deleteCompany = useCallback(
@@ -159,8 +205,9 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
         contacts: s.contacts.map((t) => (t.companyId === id ? { ...t, companyId: null } : t)),
       }));
       await refreshMetrics();
+      void refreshNotepadSummary();
     },
-    [refreshMetrics]
+    [refreshMetrics, refreshNotepadSummary]
   );
 
   const moveCompanyStage = useCallback(
@@ -230,8 +277,9 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
         return { companies, contacts };
       });
       await refreshMetrics();
+      if (patch.notes !== undefined) void refreshNotepadSummary();
     },
-    [refreshMetrics]
+    [refreshMetrics, refreshNotepadSummary]
   );
 
   const bulkUpdateContactStatus = useCallback(
@@ -281,15 +329,16 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
         contacts: s.contacts.filter((t) => t.id !== id),
       }));
       await refreshMetrics();
+      void refreshNotepadSummary();
     },
-    [refreshMetrics]
+    [refreshMetrics, refreshNotepadSummary]
   );
 
   const importProspects = useCallback(
-    async (rows: ProspectRow[]): Promise<ImportResult> => {
+    async (rows: ProspectRow[], defaultSource?: string): Promise<ImportResult> => {
       const result = await api<ImportResult>('/api/import/prospects', {
         method: 'POST',
-        body: JSON.stringify({ rows }),
+        body: JSON.stringify({ rows, ...(defaultSource ? { defaultSource } : {}) }),
       });
       await refresh();
       return result;
@@ -307,6 +356,62 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
     [state.companies]
   );
 
+  const getNotepadMeta = useCallback(
+    (target: { companyId?: string | null; contactId?: string | null }): NotepadScopeMeta | null => {
+      if (target.companyId) {
+        return notepadSummary.byCompany[target.companyId] ?? null;
+      }
+      if (target.contactId) {
+        const contact = state.contacts.find((c) => c.id === target.contactId);
+        if (contact?.companyId) {
+          return notepadSummary.byCompany[contact.companyId] ?? null;
+        }
+        return notepadSummary.byContact[target.contactId] ?? null;
+      }
+      return null;
+    },
+    [notepadSummary, state.contacts]
+  );
+
+  const markNotepadRead = useCallback(
+    async (target: { companyId?: string | null; contactId?: string | null }) => {
+      if (!canUseNotepad || (!target.companyId && !target.contactId)) return;
+      try {
+        const res = await postMarkNotepadRead(target);
+        setNotepadSummary((prev) => {
+          const isCompany = res.scopeType === 'company';
+          const bucket = isCompany ? prev.byCompany : prev.byContact;
+          const existing = bucket[res.scopeId];
+          const clearedCount = existing?.unreadCount ?? 0;
+          const nextBucket = existing
+            ? { ...bucket, [res.scopeId]: { ...existing, unreadCount: 0 } }
+            : bucket;
+          return {
+            totalUnreadCount: Math.max(0, prev.totalUnreadCount - clearedCount),
+            unreadClientsCount:
+              clearedCount > 0 ? Math.max(0, prev.unreadClientsCount - 1) : prev.unreadClientsCount,
+            byCompany: isCompany ? nextBucket : prev.byCompany,
+            byContact: isCompany ? prev.byContact : nextBucket,
+            recentUnread: prev.recentUnread.filter(
+              (item) => !(item.scopeType === res.scopeType && item.scopeId === res.scopeId)
+            ),
+          };
+        });
+      } catch {
+        // Ignore transient failure
+      }
+    },
+    [canUseNotepad]
+  );
+
+  const openNotepad = useCallback((target: NotepadTarget) => {
+    setActiveNotepadTarget(target);
+  }, []);
+
+  const closeNotepad = useCallback(() => {
+    setActiveNotepadTarget(null);
+  }, []);
+
   const canDelete = canDeleteRecords(userRole);
 
   return {
@@ -316,6 +421,13 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
     loading,
     error,
     canDelete,
+    notepadSummary,
+    activeNotepadTarget,
+    openNotepad,
+    closeNotepad,
+    getNotepadMeta,
+    markNotepadRead,
+    refreshNotepadSummary,
     addCompany,
     updateCompany,
     deleteCompany,

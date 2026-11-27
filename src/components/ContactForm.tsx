@@ -6,6 +6,7 @@ import { normalizeOptionalUrl } from '../lib/urls';
 import { Field, inputClass, btnPrimary, btnGhost } from './ui';
 import { ConversationPanel } from './ConversationPanel';
 import { ContactCallLog } from './ContactCallLog';
+import { ClientNotepad } from './ClientNotepad';
 import { needsWhatsApp } from '../lib/progress';
 
 interface ContactFormProps {
@@ -15,6 +16,8 @@ interface ContactFormProps {
   initial?: Contact | null;
   defaultCompanyId?: string | null;
   onDone: () => void;
+  userRole?: string;
+  currentUserId?: string;
 }
 
 export function ContactForm({
@@ -24,6 +27,8 @@ export function ContactForm({
   initial,
   defaultCompanyId,
   onDone,
+  userRole,
+  currentUserId,
 }: ContactFormProps) {
   const [form, setForm] = useState({
     contactName: initial?.contactName ?? '',
@@ -290,6 +295,26 @@ export function ContactForm({
           </div>
         </div>
       </div>
+
+      {initial ? (
+        <div className="rounded-xl border border-amber-200/80 bg-white p-5 shadow-2xs space-y-3">
+          <div className="border-b border-slate-100 pb-2">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <span>📝</span> Client Notepad (Admin &amp; Caller)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Shared updates for this client. Saving sends a notification dot to the other person.
+            </p>
+          </div>
+          <ClientNotepad
+            store={store}
+            companyId={form.companyId || initial.companyId}
+            contactId={initial.id}
+            userRole={userRole}
+            currentUserId={currentUserId}
+          />
+        </div>
+      ) : null}
 
       {initial ? (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">

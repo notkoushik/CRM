@@ -17,6 +17,7 @@ import {
 import { logViewEvent } from '../lib/activity';
 import { whatsAppPending } from '../lib/progress';
 import { ContactForm } from './ContactForm';
+import { NotepadTriggerButton } from './ClientNotepad';
 import {
   EmptyState,
   FilterChip,
@@ -31,9 +32,12 @@ interface ContactsProps {
   store: CrmStore;
   contactStatuses?: string[];
   stages?: string[];
+  userRole?: string;
+  currentUserId?: string;
 }
 
 function ContactRow({
+  store,
   contact,
   companyName,
   stage,
@@ -41,6 +45,7 @@ function ContactRow({
   selected,
   onToggle,
 }: {
+  store: CrmStore;
   contact: Contact;
   companyName: string;
   stage: string;
@@ -111,6 +116,15 @@ function ContactRow({
         />
       </div>
     </button>
+    <div className="flex items-center pr-3">
+      <NotepadTriggerButton
+        store={store}
+        companyId={contact.companyId}
+        contactId={contact.id}
+        title={companyName !== '—' ? `${companyName} · ${contact.contactName}` : contact.contactName}
+        compact
+      />
+    </div>
     </div>
   );
 }
@@ -143,7 +157,7 @@ function SortHeader({
   );
 }
 
-export function Contacts({ store, contactStatuses, stages }: ContactsProps) {
+export function Contacts({ store, contactStatuses, stages, userRole, currentUserId }: ContactsProps) {
   const [filters, setFilters] = useState<ContactFilters>(() =>
     loadContactFilters(sessionStorageOrNull())
   );
@@ -728,6 +742,7 @@ export function Contacts({ store, contactStatuses, stages }: ContactsProps) {
           return (
             <ContactRow
               key={t.id}
+              store={store}
               contact={t}
               companyName={company?.companyName ?? '—'}
               stage={company?.stage ?? ''}
@@ -816,6 +831,7 @@ export function Contacts({ store, contactStatuses, stages }: ContactsProps) {
                   direction={sortDir}
                   onSort={onSort}
                 />
+                <th className="px-4 py-3 font-semibold uppercase text-right">Notepad</th>
               </tr>
             </thead>
             <tbody>
@@ -892,12 +908,21 @@ export function Contacts({ store, contactStatuses, stages }: ContactsProps) {
                     <td className="px-4 py-3 text-stone-500">
                       <RelativeTimestamp value={t.createdAt} />
                     </td>
+                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                      <NotepadTriggerButton
+                        store={store}
+                        companyId={t.companyId}
+                        contactId={t.id}
+                        title={company ? `${company.companyName} · ${t.contactName}` : t.contactName}
+                        compact
+                      />
+                    </td>
                   </tr>
                 );
               })}
               {sorted.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="px-4 py-10">
+                  <td colSpan={12} className="px-4 py-10">
                     <EmptyState
                       title={filtersActive ? 'No contacts match these filters' : 'No contacts yet'}
                       message={
@@ -922,6 +947,8 @@ export function Contacts({ store, contactStatuses, stages }: ContactsProps) {
           contactStatuses={contactStatuses}
           stages={stages}
           onDone={() => setCreating(false)}
+          userRole={userRole}
+          currentUserId={currentUserId}
         />
       </Modal>
 
@@ -939,6 +966,8 @@ export function Contacts({ store, contactStatuses, stages }: ContactsProps) {
             stages={stages}
             initial={editing}
             onDone={() => setEditing(null)}
+            userRole={userRole}
+            currentUserId={currentUserId}
           />
         ) : null}
       </Modal>

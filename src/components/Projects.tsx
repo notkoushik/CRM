@@ -14,6 +14,7 @@ import {
 import type { CrmStore } from '../hooks/useCrmStore';
 import { btnGhost, btnPrimary, Field, inputClass } from './ui';
 import { DocumentViewerModal } from './DocumentViewerModal';
+import { NotepadTriggerButton } from './ClientNotepad';
 
 const HANDOFF_TYPES = ['Website', 'Mobile application', 'Software', 'Design', 'Marketing', 'Other'];
 const PROJECT_STATUSES = [
@@ -390,12 +391,21 @@ export function HandoffsPage({
                   <p className="mt-1 text-sm font-medium text-slate-600">{h.clientBusiness} · {h.clientContact || 'No contact recorded'}</p>
                   <p className="mt-1 text-xs text-slate-400">Submitted by {h.submitterName} · {dateText(h.createdAt)} · {h.projectType}</p>
                 </div>
-                <span className={`rounded-full px-3 py-1 text-xs font-bold ${
-                  h.status === 'approved' ? 'bg-emerald-100 text-emerald-800' :
-                  h.status === 'needs_clarification' ? 'bg-purple-100 text-purple-800' :
-                  h.status === 'rejected' ? 'bg-rose-100 text-rose-800' :
-                  'bg-amber-100 text-amber-800'
-                }`}>{titleCase(h.status)}</span>
+                <div className="flex items-center gap-2">
+                  <NotepadTriggerButton
+                    store={store}
+                    companyId={h.leadId}
+                    title={h.clientBusiness}
+                    subtitle={h.title}
+                    compact
+                  />
+                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${
+                    h.status === 'approved' ? 'bg-emerald-100 text-emerald-800' :
+                    h.status === 'needs_clarification' ? 'bg-purple-100 text-purple-800' :
+                    h.status === 'rejected' ? 'bg-rose-100 text-rose-800' :
+                    'bg-amber-100 text-amber-800'
+                  }`}>{titleCase(h.status)}</span>
+                </div>
               </div>
               {h.decisionReason ? <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Admin note: {h.decisionReason}</p> : null}
               {h.status === 'needs_clarification' && !isAdmin && h.submittedBy ? (
@@ -743,9 +753,19 @@ export function ProjectsPage({ store, userRole }: { store: CrmStore; userRole: s
                     <span className="rounded-md bg-teal-50 border border-teal-200 px-2 py-0.5 text-[11px] font-bold text-teal-800">
                       {p.clientBusiness || 'Converted Lead'}
                     </span>
-                    <span className="text-[11px] text-slate-400 font-medium">
-                      {dateText(p.createdAt)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {userRole !== 'developer' ? (
+                        <NotepadTriggerButton
+                          store={store}
+                          companyId={p.leadId}
+                          title={p.clientBusiness || p.title}
+                          compact
+                        />
+                      ) : null}
+                      <span className="text-[11px] text-slate-400 font-medium">
+                        {dateText(p.createdAt)}
+                      </span>
+                    </div>
                   </div>
                   <h3 className="mt-2 text-sm font-bold text-slate-900">{p.title}</h3>
                   <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/80 p-2.5 text-xs text-amber-950 font-medium">
@@ -826,6 +846,14 @@ export function ProjectsPage({ store, userRole }: { store: CrmStore; userRole: s
                 <p className="mt-1 text-xs text-slate-500">{active.clientContact} · {active.clientPhone} · {active.clientEmail}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {userRole !== 'developer' ? (
+                  <NotepadTriggerButton
+                    store={store}
+                    companyId={active.leadId}
+                    title={active.clientBusiness || active.title}
+                    subtitle={active.title}
+                  />
+                ) : null}
                 {userRole === 'developer' && active.status === 'assigned' ? (
                   <button
                     className={`${btnPrimary} py-1.5 px-3 text-xs`}

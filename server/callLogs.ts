@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { requireAuth, requireCallerOrAdmin, requireCsrf } from './auth.js';
 import { canAccessCompany } from './access.js';
 import { logActivity } from './activity.js';
+import { createClientNote } from './notepad.js';
 import { getAppSettings, isAllowedContactStatus } from './settings.js';
 import { resolveAutoMoveStage } from '../src/lib/championSync.js';
 
@@ -152,6 +153,16 @@ export function registerCallLogRoutes(app: Express, pool: Pool) {
       return;
     }
     await pool.query('UPDATE call_logs SET notes=$1, updated_at=now() WHERE id=$2', [notes, id]);
+    if (notes) {
+      await createClientNote(pool, {
+        companyId: String(call.company_id),
+        contactId: String(call.contact_id),
+        authorId: req.user!.sub,
+        authorRole: req.user!.role,
+        noteType: 'call_summary',
+        content: `[Call Note] ${notes}`,
+      });
+    }
     await logActivity({
       userId: req.user!.sub,
       sessionId: req.user!.sid,
@@ -247,6 +258,16 @@ export function registerCallLogRoutes(app: Express, pool: Pool) {
         summary: `Call logged: ${outcome} (${name})`,
         payload: { name, outcome, notes, durationSeconds: duration, nextFollowUpAt: followUp, leadId: String(contact.company_id), callLogId: String(call.id) },
       }, client);
+      if (notes) {
+        await createClientNote(client, {
+          companyId: String(contact.company_id),
+          contactId,
+          authorId: req.user!.sub,
+          authorRole: req.user!.role,
+          noteType: 'call_summary',
+          content: `[Call · ${outcome}] ${notes}`,
+        });
+      }
       await client.query('COMMIT');
       res.status(201).json({
         callLog: {

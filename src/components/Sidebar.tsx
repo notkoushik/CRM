@@ -1,5 +1,6 @@
 import type { Page } from '../types';
 import { navItemsForRole } from '../lib/nav';
+import { NotificationDot } from './ClientNotepad';
 
 interface SidebarProps {
   page: Page;
@@ -9,6 +10,7 @@ interface SidebarProps {
   userRole?: string;
   brandName?: string;
   logoUrl?: string;
+  unreadNotepadCount?: number;
   className?: string;
 }
 
@@ -104,6 +106,7 @@ export function Sidebar({
   userRole,
   brandName = 'Skylance CRM',
   logoUrl = '',
+  unreadNotepadCount = 0,
   className = '',
 }: SidebarProps) {
   const items = navItemsForRole(userRole);
@@ -176,6 +179,13 @@ export function Sidebar({
                   {item.hint}
                 </span>
               </div>
+              {unreadNotepadCount > 0 && (item.id === 'pipeline' || item.id === 'calls' || item.id === 'dashboard') ? (
+                <NotificationDot
+                  count={unreadNotepadCount}
+                  size="xs"
+                  title={`${unreadNotepadCount} unread notepad update${unreadNotepadCount === 1 ? '' : 's'}`}
+                />
+              ) : null}
               {active ? (
                 <div className="h-1.5 w-1.5 rounded-full bg-white" />
               ) : null}

@@ -6,6 +6,7 @@ import { config } from './config.js';
 import { requireAuth, requireAdmin, requireCallerOrAdmin, requireCsrf } from './auth.js';
 import { canAccessCompany } from './access.js';
 import { logActivity } from './activity.js';
+import { createClientNote } from './notepad.js';
 import { getAppSettings } from './settings.js';
 import { resolveAutoMoveStage } from '../src/lib/championSync.js';
 
@@ -330,6 +331,16 @@ export function registerExotelRoutes(app: Express, pool: Pool) {
       summary: `Exotel call completed with outcome: ${outcome} (${durationSeconds}s)`,
       payload: { callLogId, durationSeconds, outcome, nextFollowUpAt, hasRecording: true },
     });
+    if (notes.trim()) {
+      await createClientNote(pool, {
+        companyId: String(callLog.company_id),
+        contactId: contactId ? String(contactId) : null,
+        authorId: req.user!.sub,
+        authorRole: req.user!.role,
+        noteType: 'call_summary',
+        content: `[Call · ${outcome}] ${notes.trim()}`,
+      });
+    }
     res.json({ ok: true, callLogId, outcome, nextFollowUpAt });
   });
 

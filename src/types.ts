@@ -192,6 +192,7 @@ export interface ProspectRow {
   location: string;
   employees: number | null;
   industry: string;
+  sourceLink?: string;
 }
 
 export interface ImportResult {
@@ -261,4 +262,143 @@ export interface AppConfig {
   allowedEmailDomain: string | null;
   allowedEmailDomains: string[];
   allowAnyEmailDomain: boolean;
+}
+
+export type NoteType =
+  | 'general'
+  | 'admin_instruction'
+  | 'caller_update'
+  | 'call_summary'
+  | 'follow_up'
+  | 'handoff';
+
+export interface ClientNote {
+  id: string;
+  companyId: string | null;
+  contactId: string | null;
+  contactName?: string | null;
+  authorId: string;
+  authorName: string;
+  authorRole: string;
+  noteType: NoteType;
+  content: string;
+  isPinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+  /** True when created by someone else after the current user's lastReadAt. */
+  isUnread?: boolean;
+}
+
+export interface NotepadScopeMeta {
+  unreadCount: number;
+  totalCount: number;
+  lastNoteAt: string | null;
+  lastAuthorName: string | null;
+  lastAuthorRole: string | null;
+  lastPreview: string | null;
+}
+
+export interface UnreadNotepadEntry {
+  scopeType: 'company' | 'contact';
+  scopeId: string;
+  companyId: string | null;
+  companyName: string | null;
+  contactId: string | null;
+  contactName: string | null;
+  sourceLink: string;
+  stage: string;
+  assignedToName: string;
+  unreadCount: number;
+  totalCount: number;
+  lastNoteAt: string;
+  lastAuthorName: string;
+  lastAuthorRole: string;
+  lastPreview: string;
+}
+
+export interface NotepadSummaryResponse {
+  totalUnreadCount: number;
+  unreadClientsCount: number;
+  byCompany: Record<string, NotepadScopeMeta>;
+  byContact: Record<string, NotepadScopeMeta>;
+  recentUnread: UnreadNotepadEntry[];
+}
+
+export interface SourceBreakdownItem {
+  source: string;
+  totalLeads: number;
+  contactedLeads: number;
+  qualifiedLeads: number;
+  convertedLeads: number;
+  unreadUpdates: number;
+  totalCalls: number;
+}
+
+export interface AdminClientFlowItem {
+  companyId: string;
+  companyName: string;
+  stage: string;
+  intent: string;
+  industry: string;
+  location: string;
+  sourceLink: string;
+  assignedToId: string | null;
+  assignedToName: string;
+  nextFollowUp: string | null;
+  lastContacted: string | null;
+  createdAt: string;
+  updatedAt: string;
+  contactCount: number;
+  primaryContact: {
+    id: string;
+    name: string;
+    phone: string;
+    email: string;
+    status: string;
+    nextFollowUp: string | null;
+  } | null;
+  totalCalls: number;
+  lastCall: {
+    occurredAt: string;
+    outcome: string;
+    notes: string;
+    callerName: string;
+    durationSeconds: number | null;
+  } | null;
+  totalNotes: number;
+  unreadNotes: number;
+  latestNote: {
+    id: string;
+    content: string;
+    noteType: NoteType;
+    authorName: string;
+    authorRole: string;
+    createdAt: string;
+  } | null;
+  latestActivity: {
+    eventType: string;
+    summary: string;
+    userName: string;
+    createdAt: string;
+  } | null;
+  handoff: {
+    id: string;
+    title: string;
+    status: string;
+    submitterName: string;
+    updatedAt: string;
+  } | null;
+}
+
+export interface AdminClientFlowResponse {
+  sources: SourceBreakdownItem[];
+  callers: Array<{
+    id: string;
+    name: string;
+    email: string;
+    leadCount: number;
+    callsCount: number;
+    notesCount: number;
+  }>;
+  clients: AdminClientFlowItem[];
 }

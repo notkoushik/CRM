@@ -14,6 +14,7 @@ import { SettingsPage } from './components/SettingsPage';
 import { HandoffsPage, ProjectsPage } from './components/Projects';
 import { LoginPage } from './components/LoginPage';
 import { CallDesk } from './components/CallDesk';
+import { ClientNotepadModal, GlobalNotepadBell } from './components/ClientNotepad';
 import { Skeleton, SkeletonRows } from './components/ui';
 import { PAGE_TITLE } from './lib/nav';
 
@@ -333,6 +334,14 @@ export default function App() {
           </p>
           <p className="truncate text-[11px] font-medium text-slate-500">{auth.user.name}</p>
         </div>
+        <GlobalNotepadBell
+          store={store}
+          userRole={auth.user.role}
+          onNavigateToLead={(companyId) => {
+            setOpenCompanyId(companyId);
+            navigate('pipeline');
+          }}
+        />
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-xs font-bold text-white shadow-xs">
           SL
         </span>
@@ -355,6 +364,7 @@ export default function App() {
               onLogout={() => void auth.logout()}
               brandName={config.brandName}
               logoUrl={config.logoUrl}
+              unreadNotepadCount={store.notepadSummary.totalUnreadCount}
               className="h-full w-full"
             />
           </div>
@@ -369,6 +379,7 @@ export default function App() {
         onLogout={() => void auth.logout()}
         brandName={config.brandName}
         logoUrl={config.logoUrl}
+        unreadNotepadCount={store.notepadSummary.totalUnreadCount}
         className="sticky top-0 hidden h-[100dvh] lg:flex"
       />
 
@@ -413,6 +424,14 @@ export default function App() {
             </span>
           </div>
           <div className="flex items-center gap-3">
+            <GlobalNotepadBell
+              store={store}
+              userRole={auth.user.role}
+              onNavigateToLead={(companyId) => {
+                setOpenCompanyId(companyId);
+                navigate('pipeline');
+              }}
+            />
             <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/80 font-semibold shadow-2xs">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Skylance Engine Active
@@ -455,10 +474,14 @@ export default function App() {
             {page === 'dashboard' && auth.user.role !== 'developer' ? (
               <Dashboard
                 store={store}
-                onNavigate={navigate}
+                onNavigate={(p, companyId) => {
+                  if (companyId !== undefined) setOpenCompanyId(companyId);
+                  navigate(p);
+                }}
                 canManageUsers={manageUsers}
                 brandName={config.brandName}
                 userRole={auth.user.role}
+                currentUserId={auth.user.id}
               />
             ) : null}
             {page === 'calls' ? (
@@ -466,6 +489,7 @@ export default function App() {
                 store={store}
                 userRole={auth.user.role}
                 userName={auth.user.name}
+                currentUserId={auth.user.id}
               />
             ) : null}
             {page === 'import' ? <ImportLeads store={store} /> : null}
@@ -480,6 +504,8 @@ export default function App() {
                 onEditingCompanyChange={(companyId) => {
                   writeQuery('pipeline', companyId);
                 }}
+                userRole={auth.user.role}
+                currentUserId={auth.user.id}
               />
             ) : null}
             {page === 'contacts' ? (
@@ -487,6 +513,8 @@ export default function App() {
                 store={store}
                 contactStatuses={config.contactStatuses}
                 stages={config.stages}
+                userRole={auth.user.role}
+                currentUserId={auth.user.id}
               />
             ) : null}
             {page === 'handoffs' && auth.user.role !== 'developer' ? (
@@ -497,7 +525,15 @@ export default function App() {
             ) : null}
             {page === 'activity' && manageUsers ? (
               <Suspense fallback={<p className="text-sm text-stone-500">Loading…</p>}>
-                <SdrActivity />
+                <SdrActivity
+                  store={store}
+                  userRole={auth.user.role}
+                  currentUserId={auth.user.id}
+                  onOpenLead={(companyId) => {
+                    setOpenCompanyId(companyId);
+                    navigate('pipeline');
+                  }}
+                />
               </Suspense>
             ) : null}
             {page === 'users' && manageUsers ? <Users /> : null}
@@ -508,7 +544,18 @@ export default function App() {
         )}
       </main>
 
-      <MobileNav page={page} onNavigate={navigate} userRole={auth.user.role} />
+      <MobileNav
+        page={page}
+        onNavigate={navigate}
+        userRole={auth.user.role}
+        unreadNotepadCount={store.notepadSummary.totalUnreadCount}
+      />
+
+      <ClientNotepadModal
+        store={store}
+        userRole={auth.user.role}
+        currentUserId={auth.user.id}
+      />
     </div>
   );
 }

@@ -14,6 +14,8 @@ import { normalizeOptionalUrl } from '../lib/urls';
 import { CompanyContacts } from './CompanyContacts';
 import { DocumentPanel } from './Projects';
 import { SubmitHandoffModal } from './SubmitHandoffModal';
+import { ClientNotepad } from './ClientNotepad';
+import { CRM_SOURCE_PRESETS, sourceBadgeStyle } from '../lib/sources';
 
 /** "Opened company/contact" view events are kept for SDR metrics but hidden here by default. */
 const VIEW_EVENT_TYPES = new Set(['company.opened', 'contact.opened']);
@@ -26,6 +28,8 @@ interface CompanyFormProps {
   onDone: () => void;
   /** Opens one of this company's contacts (full contact form + call log). */
   onOpenContact?: (contact: Contact) => void;
+  userRole?: string;
+  currentUserId?: string;
 }
 
 function formatEventTime(iso: string): string {
@@ -61,6 +65,8 @@ export function CompanyForm({
   initial,
   onDone,
   onOpenContact,
+  userRole,
+  currentUserId,
 }: CompanyFormProps) {
   const [clientContactName, setClientContactName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
@@ -296,13 +302,34 @@ export function CompanyForm({
           </Field>
 
           <Field label="Lead Source (Ad / Channel)" className="sm:col-span-2">
-            <input
-              type="text"
-              className={inputClass}
-              value={form.sourceLink}
-              onChange={(e) => set('sourceLink', e.target.value)}
-              placeholder="e.g. Instagram ad, Facebook ad, Google search, referral"
-            />
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {CRM_SOURCE_PRESETS.map((preset) => {
+                  const selected = form.sourceLink.trim().toLowerCase() === preset.toLowerCase();
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => set('sourceLink', selected ? '' : preset)}
+                      className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                        selected
+                          ? `${sourceBadgeStyle(preset)} ring-1 ring-teal-600`
+                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                type="text"
+                className={inputClass}
+                value={form.sourceLink}
+                onChange={(e) => set('sourceLink', e.target.value)}
+                placeholder="Choose a source above or type custom campaign / referral…"
+              />
+            </div>
           </Field>
 
           {!initial ? (
@@ -346,6 +373,29 @@ export function CompanyForm({
           </Field>
         </div>
       </div>
+
+      {/* Collaborative Client Notepad (Admin <-> Caller) */}
+      {initial ? (
+        <section
+          className="rounded-xl border border-amber-200/80 bg-white p-5 shadow-2xs space-y-3"
+          aria-label="Client Notepad"
+        >
+          <div className="border-b border-slate-100 pb-2.5">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <span>📝</span> Shared Client Notepad (Admin &amp; Caller)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Every update saved here notifies the other person with a notification dot across the CRM.
+            </p>
+          </div>
+          <ClientNotepad
+            store={store}
+            companyId={initial.id}
+            userRole={userRole}
+            currentUserId={currentUserId}
+          />
+        </section>
+      ) : null}
 
       {/* Section 2: Discovery Questions (if present) */}
       {discoverySections.length > 0 ? (

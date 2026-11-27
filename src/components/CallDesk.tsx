@@ -5,11 +5,13 @@ import { api } from '../lib/api';
 import { statusColor } from '../lib/views';
 import { IST_TZ } from '../lib/championCard';
 import { fetchSdrs } from '../lib/activity';
+import { ClientNotepad, NotepadTriggerButton } from './ClientNotepad';
 
 interface ActiveCall {
   id: string;
   providerCallSid: string;
   contactId: string;
+  companyId: string | null;
   contactName: string;
   companyName: string;
   customerPhone: string;
@@ -65,10 +67,12 @@ export function CallDesk({
   store,
   userRole,
   userName: _userName,
+  currentUserId,
 }: {
   store: CrmStore;
   userRole?: string;
   userName?: string;
+  currentUserId?: string;
 }) {
   const isElevated = userRole === 'admin' || userRole === 'founder';
   const [sdrs, setSdrs] = useState<Array<{ id: string; name: string }>>([]);
@@ -272,6 +276,7 @@ export function CallDesk({
         id: logData.id,
         providerCallSid: logData.providerCallSid,
         contactId: contact.id,
+        companyId: contact.companyId,
         contactName: contact.contactName,
         companyName: co?.companyName || 'Unassigned Lead',
         customerPhone: contact.phone,
@@ -548,6 +553,21 @@ export function CallDesk({
             />
           </div>
 
+          {/* Shared Client Notepad during live call */}
+          <div className="rounded-xl border border-slate-700 bg-white p-4 text-slate-900">
+            <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-teal-800">
+              📝 Shared Client Notepad (Admin &amp; Caller)
+            </p>
+            <ClientNotepad
+              store={store}
+              companyId={activeCall.companyId}
+              contactId={activeCall.contactId}
+              userRole={userRole}
+              currentUserId={currentUserId}
+              compact
+            />
+          </div>
+
           {/* Hangup / End Call Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <p className="text-xs text-slate-400">
@@ -710,6 +730,7 @@ export function CallDesk({
                     <th className="px-4 py-3 font-bold">Phone Number</th>
                     <th className="px-4 py-3 font-bold">Current Status</th>
                     <th className="px-4 py-3 font-bold">Next Follow-up</th>
+                    <th className="px-4 py-3 font-bold">Notepad</th>
                     <th className="px-4 py-3 font-bold text-right">Quick Dial</th>
                   </tr>
                 </thead>
@@ -766,6 +787,15 @@ export function CallDesk({
                           ) : (
                             <span className="text-slate-400">—</span>
                           )}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <NotepadTriggerButton
+                            store={store}
+                            companyId={contact.companyId}
+                            contactId={contact.id}
+                            title={co ? `${co.companyName} · ${contact.contactName}` : contact.contactName}
+                            compact
+                          />
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           <button
@@ -841,6 +871,13 @@ export function CallDesk({
                     </div>
 
                     <div className="flex items-center gap-3 text-slate-400 text-[11px]">
+                      <NotepadTriggerButton
+                        store={store}
+                        companyId={log.leadId}
+                        contactId={log.contactId}
+                        title={log.companyName || log.contactName}
+                        compact
+                      />
                       <span>Caller: <strong className="text-slate-700">{log.callerName}</strong></span>
                       <span>·</span>
                       <time dateTime={log.occurredAt}>

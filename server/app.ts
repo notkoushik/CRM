@@ -10,6 +10,7 @@ import { pool, companiesHaveDiscoveryAnswers } from './db.js';
 import { config, resolveCorsOrigin } from './config.js';
 import {
   allowedEmailError,
+  isAdminRole,
   isAllowedEmail,
   isUserRole,
   requireAuth,
@@ -26,6 +27,8 @@ import { registerActivityRoutes } from './activityRoutes.js';
 import { registerProjectRoutes } from './projects.js';
 import { registerCallLogRoutes } from './callLogs.js';
 import { registerExotelRoutes } from './exotel.js';
+import { createClientNote, registerNotepadRoutes } from './notepad.js';
+import { normalizeSourceLabel } from '../src/lib/sources.js';
 import {
   createSession,
   endSession,
@@ -866,7 +869,7 @@ app.post('/api/companies', requireAuth, requireCallerOrAdmin, requireCsrf, async
         b.lastContacted ?? null,
         b.nextFollowUp ?? null,
         b.notes ?? '',
-        b.sourceLink ?? '',
+        normalizeSourceLabel(b.sourceLink ?? ''),
         b.companyWebsite ?? '',
         b.linkedInCompany ?? '',
         JSON.stringify(answers),
@@ -885,13 +888,22 @@ app.post('/api/companies', requireAuth, requireCallerOrAdmin, requireCsrf, async
         b.lastContacted ?? null,
         b.nextFollowUp ?? null,
         b.notes ?? '',
-        b.sourceLink ?? '',
+        normalizeSourceLabel(b.sourceLink ?? ''),
         b.companyWebsite ?? '',
         b.linkedInCompany ?? '',
       ]
   );
   const { rows: full } = await pool.query(`${COMPANY_SELECT} WHERE c.id = $1`, [rows[0].id]);
   const company = mapCompany(full[0]);
+  if (typeof b.notes === 'string' && b.notes.trim()) {
+    await createClientNote(pool, {
+      companyId: company.id,
+      authorId: req.user!.sub,
+      authorRole: req.user!.role,
+      noteType: isAdminRole(req.user!.role) ? 'admin_instruction' : 'caller_update',
+      content: b.notes.trim(),
+    });
+  }
   await logActivity({
     userId: req.user!.sub,
     sessionId: req.user!.sid,
@@ -942,7 +954,7 @@ app.patch('/api/companies/:id', requireAuth, requireCallerOrAdmin, requireCsrf, 
   if (b.lastContacted !== undefined) update.set('last_contacted', b.lastContacted);
   if (b.nextFollowUp !== undefined) update.set('next_follow_up', b.nextFollowUp);
   if (b.notes !== undefined) update.set('notes', b.notes);
-  if (b.sourceLink !== undefined) update.set('source_link', b.sourceLink);
+  if (b.sourceLink !== undefined) update.set('source_link', normalizeSourceLabel(b.sourceLink));
   if (b.companyWebsite !== undefined) update.set('company_website', b.companyWebsite);
   if (b.linkedInCompany !== undefined) update.set('linkedin_company', b.linkedInCompany);
   if (b.discoveryAnswers !== undefined && (await companiesHaveDiscoveryAnswers())) {
@@ -1043,6 +1055,15 @@ app.patch('/api/companies/:id', requireAuth, requireCallerOrAdmin, requireCsrf, 
       summary: snippet ? `Note updated on ${name}: "${snippet}"` : `Note cleared on ${name}`,
       payload: { name, from, to, note: to },
     });
+    if (to && to.trim()) {
+      await createClientNote(pool, {
+        companyId: String(id),
+        authorId: uid,
+        authorRole: req.user!.role,
+        noteType: isAdminRole(req.user!.role) ? 'admin_instruction' : 'caller_update',
+        content: to.trim(),
+      });
+    }
   }
   if (b.discoveryAnswers !== undefined && (await companiesHaveDiscoveryAnswers())) {
     const beforeAnswers =
@@ -1580,6 +1601,16 @@ app.patch('/api/contacts/:id', requireAuth, requireCallerOrAdmin, requireCsrf, a
         },
         client
       );
+      if (to && to.trim()) {
+        await createClientNote(client, {
+          companyId: contact.company_id ? String(contact.company_id) : null,
+          contactId: String(id),
+          authorId: uid,
+          authorRole: req.user!.role,
+          noteType: isAdminRole(req.user!.role) ? 'admin_instruction' : 'caller_update',
+          content: to.trim(),
+        });
+      }
     }
 
     if (b.whatsappSent !== undefined && b.whatsappSent !== wasWhatsAppSent) {
@@ -1728,7 +1759,11 @@ app.post('/api/import/prospects', requireAuth, requireCallerOrAdmin, requireCsrf
     location: string;
     employees: number | null;
     industry: string;
+    sourceLink?: string;
   }>;
+  const defaultSource = normalizeSourceLabel(
+    typeof req.body.defaultSource === 'string' ? req.body.defaultSource : ''
+  );
 
   if (!Array.isArray(rows) || rows.length === 0) {
     res.status(400).json({ error: 'No rows to import' });
@@ -1768,12 +1803,13 @@ app.post('/api/import/prospects', requireAuth, requireCallerOrAdmin, requireCsrf
       let company = companyByName.get(key);
 
       if (!company) {
+        const rowSource = normalizeSourceLabel(row.sourceLink || defaultSource || 'Cold Outreach / Import');
         const ins = await client.query(
           `
           INSERT INTO companies (
             company_name, stage, industry, location, employee_count,
-            assigned_to, next_follow_up, notes
-          ) VALUES ($1, 'Lead Added', $2, $3, $4, $5, $6, $7)
+            assigned_to, next_follow_up, notes, source_link
+          ) VALUES ($1, 'Lead Added', $2, $3, $4, $5, $6, $7, $8)
           RETURNING *
           `,
           [
@@ -1784,6 +1820,7 @@ app.post('/api/import/prospects', requireAuth, requireCallerOrAdmin, requireCsrf
             req.user!.sub,
             todayIso(),
             `Imported ${todayIso()}`,
+            rowSource,
           ]
         );
         company = ins.rows[0];
@@ -1890,6 +1927,7 @@ registerActivityRoutes(app);
 registerProjectRoutes(app, pool);
 registerCallLogRoutes(app, pool);
 registerExotelRoutes(app, pool);
+registerNotepadRoutes(app, pool);
 
 if (process.env.NODE_ENV === 'production') {
   const distPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
