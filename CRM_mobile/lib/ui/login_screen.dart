@@ -16,6 +16,11 @@ class _LoginScreenState extends State<LoginScreen> {
     ('Android Emulator', 'http://10.0.2.2:4000'),
     ('Localhost', 'http://127.0.0.1:4000'),
   ];
+  static const _quickRoles = [
+    ('👑', 'Founder', 'Full Access', 'founder.seed@skylance.local'),
+    ('📞', 'Caller', 'Inbound Leads', 'rahul.seed@skylance.local'),
+    ('💻', 'Developer', 'Tech & Scope', 'developer.seed@skylance.local'),
+  ];
 
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
@@ -155,6 +160,13 @@ class _LoginScreenState extends State<LoginScreen> {
       password: _passCtrl.text,
       serverUrl: _activeUrl,
     );
+  }
+
+  void _fillQuickRole(String email) {
+    setState(() {
+      _emailCtrl.text = email;
+      _passCtrl.text = 'TestSeed123!';
+    });
   }
 
   @override
@@ -329,6 +341,72 @@ class _LoginScreenState extends State<LoginScreen> {
                           c.authLoading ? 'Signing in…' : 'Sign In',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
+                      ),
+                      const SizedBox(height: 20),
+                      const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'QUICK ROLE SIGN-IN (SEED DEMO)',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: Color(0xFF94A3B8),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          for (var i = 0; i < _quickRoles.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            Expanded(
+                              child: InkWell(
+                                onTap: c.authLoading
+                                    ? null
+                                    : () => _fillQuickRole(_quickRoles[i].$4),
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                    horizontal: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        _quickRoles[i].$1,
+                                        style: const TextStyle(fontSize: 16),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _quickRoles[i].$2,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF1E293B),
+                                        ),
+                                      ),
+                                      Text(
+                                        _quickRoles[i].$3,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 9,
+                                          color: Color(0xFF94A3B8),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),

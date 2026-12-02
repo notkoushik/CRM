@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/pre_lead.dart';
 import '../providers/pre_leads_controller.dart';
 import 'pre_lead_detail_screen.dart';
+import 'update_dialog.dart';
 import 'voice_note_composer.dart';
 
 enum _PreLeadTab { active, multiCall, converted, closed }
@@ -19,6 +20,16 @@ class _PreLeadsScreenState extends State<PreLeadsScreen> {
   _PreLeadTab _tab = _PreLeadTab.active;
   String _search = '';
   String? _selectedId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        UpdateDialog.checkAndPrompt(context, silent: true);
+      }
+    });
+  }
 
   List<PreLead> get _filtered {
     final all = widget.controller.preLeads;
@@ -191,6 +202,11 @@ class _PreLeadsScreenState extends State<PreLeadsScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Check for Updates',
+            icon: const Icon(Icons.system_update_rounded),
+            onPressed: () => UpdateDialog.checkAndPrompt(context),
+          ),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),

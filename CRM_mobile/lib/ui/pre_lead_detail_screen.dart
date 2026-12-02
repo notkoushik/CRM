@@ -183,6 +183,95 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
     }
   }
 
+  Future<void> _confirmCloseDialog(PreLeadStatus targetStatus) async {
+    final isOther = targetStatus == PreLeadStatus.other;
+    final reasonCtrl = TextEditingController();
+    const quickReasons = [
+      'Wrong Number',
+      'Duplicate',
+      'No Response',
+      'Out of Budget',
+      'Out of Scope',
+    ];
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          isOther ? 'Move to Other / Close?' : 'Mark Not Interested?',
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isOther
+                    ? 'Choose a reason or type one below before closing ${_lead.phone}.'
+                    : 'Are you sure you want to close ${_lead.phone} as Not Interested?',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+              ),
+              if (isOther) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: quickReasons
+                      .map(
+                        (r) => ActionChip(
+                          label: Text(r, style: const TextStyle(fontSize: 11)),
+                          onPressed: () => reasonCtrl.text = r,
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                decoration: InputDecoration(
+                  labelText: isOther ? 'Reason (optional)' : 'Note / Reason (optional)',
+                  hintText: isOther ? 'e.g. Wrong number' : 'e.g. Already using another vendor',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: isOther
+                  ? const Color(0xFF475569)
+                  : const Color(0xFFBE123C),
+            ),
+            child: Text(isOther ? 'Move to Other' : 'Confirm Close'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final reason = reasonCtrl.text.trim();
+      await _runAction(
+        () => widget.controller.updateStatus(
+          _lead.id,
+          targetStatus,
+          reason: reason.isNotEmpty
+              ? reason
+              : (isOther ? 'Closed from mobile' : null),
+        ),
+        isOther ? 'Moved to Other' : 'Marked Not Interested',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final waUri = buildWhatsAppUri(_lead.phone);
@@ -231,8 +320,9 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
       ),
       body: Column(
         children: [
-          // Acknowledge + Quick Actions Header
-          Container(
+          // Acknowledge + Quick Actions Header (hidden while keyboard is open to prevent overflow)
+          if (MediaQuery.of(context).viewInsets.bottom == 0)
+            Container(
             width: double.infinity,
             color: Colors.white,
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
@@ -300,61 +390,45 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
                     ),
                   ),
                 if (_lead.status.isActive)
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () => _runAction(
-                                    () => widget.controller.logCall(_lead.id),
-                                    'Call logged!',
-                                  ),
-                          icon: const Icon(Icons.phone_forwarded_rounded, size: 16),
-                          label: const Text('+1 Call'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () => _runAction(
+                                  () => widget.controller.logCall(_lead.id),
+                                  'Call logged!',
+                                ),
+                        icon: const Icon(Icons.phone_forwarded_rounded, size: 16),
+                        label: const Text('+1 Call'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: _busy ? null : _openConvertDialog,
+                        icon: const Icon(Icons.rocket_launch_rounded, size: 16),
+                        label: const Text('Convert to Lead'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF059669),
                         ),
-                        const SizedBox(width: 8),
-                        FilledButton.icon(
-                          onPressed: _busy ? null : _openConvertDialog,
-                          icon: const Icon(Icons.rocket_launch_rounded, size: 16),
-                          label: const Text('Convert to Lead'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF059669),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
+                      ),
+                      if (widget.controller.user?.isAdmin ?? false)
                         OutlinedButton(
                           onPressed: _busy
                               ? null
-                              : () => _runAction(
-                                    () => widget.controller.updateStatus(
-                                      _lead.id,
-                                      PreLeadStatus.notInterested,
-                                    ),
-                                    'Marked Not Interested',
-                                  ),
+                              : () => _confirmCloseDialog(PreLeadStatus.notInterested),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFFBE123C),
                           ),
                           child: const Text('Not Interested'),
                         ),
-                        const SizedBox(width: 8),
-                        OutlinedButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _runAction(
-                                    () => widget.controller.updateStatus(
-                                      _lead.id,
-                                      PreLeadStatus.other,
-                                      reason: 'Closed from mobile',
-                                    ),
-                                    'Moved to Other',
-                                  ),
-                          child: const Text('Other'),
-                        ),
-                      ],
-                    ),
+                      OutlinedButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _confirmCloseDialog(PreLeadStatus.other),
+                        child: const Text('Other'),
+                      ),
+                    ],
                   )
                 else if (_lead.status == PreLeadStatus.converted)
                   Container(
@@ -369,6 +443,75 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF065F46),
                       ),
+                    ),
+                  )
+                else if (_lead.status.isClosed)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                    ),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Closed · ${_lead.status.label}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF334155),
+                              ),
+                            ),
+                            if (_lead.statusReason.trim().isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  'Reason: ${_lead.statusReason}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        FilledButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () => _runAction(
+                                    () => widget.controller.updateStatus(
+                                      _lead.id,
+                                      PreLeadStatus.inProgress,
+                                      reason: 'Reopened from mobile',
+                                    ),
+                                    'Pre-lead reopened!',
+                                  ),
+                          icon: const Icon(Icons.replay_rounded, size: 16),
+                          label: const Text(
+                            'Reopen Pre-Lead',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF0D9488),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -411,23 +554,27 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
 
                         return Container(
                           margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border(
-                              left: BorderSide(
-                                width: 4,
-                                color: note.isAdminAuthor
-                                    ? const Color(0xFF9333EA)
-                                    : const Color(0xFF0D9488),
-                              ),
-                              top: const BorderSide(color: Color(0xFFE2E8F0)),
-                              right: const BorderSide(color: Color(0xFFE2E8F0)),
-                              bottom: const BorderSide(color: Color(0xFFE2E8F0)),
-                            ),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
-                          child: Column(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(11),
+                            child: IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Container(
+                                    width: 4,
+                                    color: note.isAdminAuthor
+                                        ? const Color(0xFF9333EA)
+                                        : const Color(0xFF0D9488),
+                                  ),
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
@@ -496,6 +643,12 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
                                   ),
                                 ),
                             ],
+                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         );
                       },
