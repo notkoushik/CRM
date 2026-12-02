@@ -229,338 +229,366 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Acknowledge + Quick Actions Header
-          Container(
-            width: double.infinity,
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_lead.needsCallerAck && _lead.status.isActive)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFFBEB),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFCD34D)),
-                    ),
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 10,
-                      runSpacing: 8,
-                      children: [
-                        const Text(
-                          'Waiting for Caller Acknowledgement',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF78350F),
-                          ),
+      body: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _load,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverToBoxAdapter(child: _buildActions()),
+                    const SliverToBoxAdapter(child: Divider(height: 1)),
+                    if (_loading)
+                      const SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.all(14),
+                        sliver: SliverList.builder(
+                          itemCount: _notes.length,
+                          itemBuilder: (_, index) => _buildNote(_notes[index]),
                         ),
-                        FilledButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _runAction(
-                                    () => widget.controller.acknowledge(_lead.id),
-                                    'Acknowledged!',
-                                  ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF0D9488),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          ),
-                          child: const Text(
-                            '✓ Acknowledge',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (_lead.status.isActive && _lead.callCount >= 2)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF1F2),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFFECDD3)),
-                    ),
-                    child: Text(
-                      '${_lead.callCount} calls logged without conversion. Mark Not Interested / Other or Convert.',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF9F1239),
                       ),
-                    ),
-                  ),
-                if (_lead.status.isActive)
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () => _runAction(
-                                    () => widget.controller.logCall(_lead.id),
-                                    'Call logged!',
-                                  ),
-                          icon: const Icon(Icons.phone_forwarded_rounded, size: 16),
-                          label: const Text('+1 Call'),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton.icon(
-                          onPressed: _busy ? null : _openConvertDialog,
-                          icon: const Icon(Icons.rocket_launch_rounded, size: 16),
-                          label: const Text('Convert to Lead'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF059669),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        OutlinedButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _runAction(
-                                    () => widget.controller.updateStatus(
-                                      _lead.id,
-                                      PreLeadStatus.notInterested,
-                                    ),
-                                    'Marked Not Interested',
-                                  ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFBE123C),
-                          ),
-                          child: const Text('Not Interested'),
-                        ),
-                        const SizedBox(width: 8),
-                        OutlinedButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _runAction(
-                                    () => widget.controller.updateStatus(
-                                      _lead.id,
-                                      PreLeadStatus.other,
-                                      reason: 'Closed from mobile',
-                                    ),
-                                    'Moved to Other',
-                                  ),
-                          child: const Text('Other'),
-                        ),
-                      ],
-                    ),
-                  )
-                else if (_lead.status == PreLeadStatus.converted)
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '✓ Converted to Lead${_lead.convertedCompanyName != null ? ': ${_lead.convertedCompanyName}' : ''}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF065F46),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-
-          const Divider(height: 1),
-
-          // Notes Timeline
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : RefreshIndicator(
-                    onRefresh: _load,
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(14),
-                      itemCount: _notes.length,
-                      itemBuilder: (context, index) {
-                        final note = _notes[index];
-                        if (note.isMilestone) {
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.circle, size: 6, color: Color(0xFF94A3B8)),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    '${note.content} · ${formatRelativeTime(note.createdAt)}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }
-
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border(
-                              left: BorderSide(
-                                width: 4,
-                                color: note.isAdminAuthor
-                                    ? const Color(0xFF9333EA)
-                                    : const Color(0xFF0D9488),
-                              ),
-                              top: const BorderSide(color: Color(0xFFE2E8F0)),
-                              right: const BorderSide(color: Color(0xFFE2E8F0)),
-                              bottom: const BorderSide(color: Color(0xFFE2E8F0)),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    note.authorName,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: note.isAdminAuthor
-                                          ? const Color(0xFFFAF5FF)
-                                          : const Color(0xFFF0FDFA),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      note.isAdminAuthor ? 'Admin' : 'Caller',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        color: note.isAdminAuthor
-                                            ? const Color(0xFF6B21A8)
-                                            : const Color(0xFF115E59),
-                                      ),
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  Text(
-                                    formatRelativeTime(note.createdAt),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFF94A3B8),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (note.content.isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Text(
-                                  note.content,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    height: 1.4,
-                                    color: Color(0xFF1E293B),
-                                  ),
-                                ),
-                              ],
-                              if (note.hasAudio)
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 6),
-                                  child: Text(
-                                    '🎙️ Voice clip attached (playable on web CRM)',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF475569),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-          ),
-
-          // Bottom Voice Reply Composer
-          if (_lead.status.isActive)
-            Container(
-              color: Colors.white,
-              padding: EdgeInsets.fromLTRB(
-                14,
-                10,
-                14,
-                12 + MediaQuery.of(context).padding.bottom,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: _quickChips.map((chip) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6, bottom: 8),
-                          child: ActionChip(
-                            label: Text(chip.$1, style: const TextStyle(fontSize: 11)),
-                            onPressed: () {
-                              _replyCtrl.text = chip.$2;
-                              _usedVoice = false;
-                            },
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  VoiceNoteComposer(
-                    controller: _replyCtrl,
-                    onVoiceUsed: () => _usedVoice = true,
-                    maxLines: 2,
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      OutlinedButton(
-                        onPressed: _busy ? null : () => _sendReply(logCallToo: true),
-                        child: const Text('Save & +1 Call'),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        onPressed: _busy ? null : () => _sendReply(logCallToo: false),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF0D9488),
-                        ),
-                        child: const Text('Send Note'),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-        ],
+            if (_lead.status.isActive)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: constraints.maxHeight),
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: _buildComposer(context),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
+
+  Widget _buildActions() => Container(
+    width: double.infinity,
+    color: Colors.white,
+    padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_lead.needsCallerAck && _lead.status.isActive)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFBEB),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFFCD34D)),
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                const Text(
+                  'Waiting for Caller Acknowledgement',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF78350F),
+                  ),
+                ),
+                FilledButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _runAction(
+                          () => widget.controller.acknowledge(_lead.id),
+                          'Acknowledged!',
+                        ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0D9488),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                  ),
+                  child: const Text(
+                    '✓ Acknowledge',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (_lead.status.isActive && _lead.callCount >= 2)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF1F2),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFFECDD3)),
+            ),
+            child: Text(
+              '${_lead.callCount} calls logged without conversion. Mark Not Interested / Other or Convert.',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF9F1239),
+              ),
+            ),
+          ),
+        if (_lead.status.isActive)
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => _runAction(
+                        () => widget.controller.logCall(_lead.id),
+                        'Call logged!',
+                      ),
+                icon: const Icon(Icons.phone_forwarded_rounded, size: 16),
+                label: const Text('+1 Call'),
+              ),
+              FilledButton.icon(
+                onPressed: _busy ? null : _openConvertDialog,
+                icon: const Icon(Icons.rocket_launch_rounded, size: 16),
+                label: const Text('Convert to Lead'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF059669),
+                ),
+              ),
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => _runAction(
+                        () => widget.controller.updateStatus(
+                          _lead.id,
+                          PreLeadStatus.notInterested,
+                        ),
+                        'Marked Not Interested',
+                      ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFBE123C),
+                ),
+                child: const Text('Not Interested'),
+              ),
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => _runAction(
+                        () => widget.controller.updateStatus(
+                          _lead.id,
+                          PreLeadStatus.other,
+                          reason: 'Closed from mobile',
+                        ),
+                        'Moved to Other',
+                      ),
+                child: const Text('Other'),
+              ),
+            ],
+          )
+        else if (_lead.status == PreLeadStatus.converted)
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFECFDF5),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '✓ Converted to Lead${_lead.convertedCompanyName != null ? ': ${_lead.convertedCompanyName}' : ''}',
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF065F46),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _buildNote(PreLeadNote note) {
+    if (note.isMilestone) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            const Icon(Icons.circle, size: 6, color: Color(0xFF94A3B8)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${note.content} · ${formatRelativeTime(note.createdAt)}',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(
+              width: 4,
+              color: note.isAdminAuthor
+                  ? const Color(0xFF9333EA)
+                  : const Color(0xFF0D9488),
+            ),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          note.authorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: note.isAdminAuthor
+                              ? const Color(0xFFFAF5FF)
+                              : const Color(0xFFF0FDFA),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          note.isAdminAuthor ? 'Admin' : 'Caller',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: note.isAdminAuthor
+                                ? const Color(0xFF6B21A8)
+                                : const Color(0xFF115E59),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  formatRelativeTime(note.createdAt),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF94A3B8),
+                  ),
+                ),
+              ],
+            ),
+            if (note.content.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                note.content,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.4,
+                  color: Color(0xFF1E293B),
+                ),
+              ),
+            ],
+            if (note.hasAudio)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  '🎙️ Voice clip attached (playable on web CRM)',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildComposer(BuildContext context) => Container(
+    color: Colors.white,
+    padding: EdgeInsets.fromLTRB(
+      14,
+      10,
+      14,
+      12 + MediaQuery.of(context).padding.bottom,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: _quickChips.map((chip) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 6, bottom: 8),
+                child: ActionChip(
+                  label: Text(chip.$1, style: const TextStyle(fontSize: 11)),
+                  onPressed: () {
+                    _replyCtrl.text = chip.$2;
+                    _usedVoice = false;
+                  },
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        VoiceNoteComposer(
+          controller: _replyCtrl,
+          onVoiceUsed: () => _usedVoice = true,
+          maxLines: 2,
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            OutlinedButton(
+              onPressed: _busy ? null : () => _sendReply(logCallToo: true),
+              child: const Text('Save & +1 Call'),
+            ),
+            FilledButton(
+              onPressed: _busy ? null : () => _sendReply(logCallToo: false),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0D9488),
+              ),
+              child: const Text('Send Note'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 }
