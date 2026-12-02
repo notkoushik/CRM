@@ -86,6 +86,7 @@ export interface Contact {
 
 export type Page =
   | 'dashboard'
+  | 'pre-leads'
   | 'calls'
   | 'pipeline'
   | 'contacts'
@@ -403,4 +404,85 @@ export interface AdminClientFlowResponse {
     notesCount: number;
   }>;
   clients: AdminClientFlowItem[];
+}
+
+export type PreLeadStatus =
+  | 'new'
+  | 'in_progress'
+  | 'follow_up'
+  | 'converted'
+  | 'not_interested'
+  | 'other';
+
+export type PreLeadNoteKind =
+  | 'note'
+  | 'voice_transcript'
+  | 'voice_audio'
+  | 'call_attempt'
+  | 'acknowledgement'
+  | 'status_change';
+
+export interface PreLeadNote {
+  id: string;
+  preLeadId: string;
+  authorId: string;
+  authorName: string;
+  authorRole: string;
+  noteKind: PreLeadNoteKind;
+  content: string;
+  hasAudio: boolean;
+  audioUrl: string | null;
+  audioDurationSec: number | null;
+  acknowledgedById: string | null;
+  acknowledgedByName: string | null;
+  acknowledgedAt: string | null;
+  isUnread: boolean;
+  createdAt: string;
+}
+
+export interface PreLead {
+  id: string;
+  phone: string;
+  normalizedPhone: string;
+  clientName: string;
+  companyName: string;
+  source: string;
+  status: PreLeadStatus;
+  statusReason: string;
+  callCount: number;
+  lastCalledAt: string | null;
+  assignedToId: string | null;
+  assignedToName: string | null;
+  createdById: string;
+  createdByName: string;
+  createdByRole: string;
+  acknowledgedById: string | null;
+  acknowledgedByName: string | null;
+  acknowledgedAt: string | null;
+  needsCallerAck: boolean;
+  convertedCompanyId: string | null;
+  convertedCompanyName: string | null;
+  convertedContactId: string | null;
+  convertedByName: string | null;
+  convertedAt: string | null;
+  noteCount: number;
+  unreadCount: number;
+  latestNote: {
+    id: string;
+    content: string;
+    noteKind: PreLeadNoteKind;
+    authorName: string;
+    authorRole: string;
+    hasAudio: boolean;
+    createdAt: string;
+  } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PreLeadSummary {
+  attentionCount: number;
+  needsAckCount: number;
+  unreadCount: number;
+  multiCallUnconvertedCount: number;
 }

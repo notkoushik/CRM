@@ -8,6 +8,7 @@ import {
   postMarkNotepadRead,
   type NotepadTarget,
 } from '../lib/notepad';
+import { EMPTY_PRE_LEAD_SUMMARY, fetchPreLeadSummary } from '../lib/preLeads';
 import { canDeleteRecords } from '../types';
 import type {
   Company,
@@ -16,6 +17,7 @@ import type {
   ImportResult,
   NotepadScopeMeta,
   NotepadSummaryResponse,
+  PreLeadSummary,
   ProspectRow,
   Stage,
 } from '../types';
@@ -109,11 +111,25 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
   const [state, setState] = useState<StoreState>({ companies: [], contacts: [] });
   const [metrics, setMetrics] = useState<Metrics>(emptyMetrics);
   const [notepadSummary, setNotepadSummary] = useState<NotepadSummaryResponse>(EMPTY_NOTEPAD_SUMMARY);
+  const [preLeadSummary, setPreLeadSummary] = useState<PreLeadSummary>(EMPTY_PRE_LEAD_SUMMARY);
   const [activeNotepadTarget, setActiveNotepadTarget] = useState<NotepadTarget | null>(null);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const canUseNotepad = userRole !== 'developer';
+
+  const refreshPreLeadSummary = useCallback(async () => {
+    if (!enabled || !canUseNotepad) {
+      setPreLeadSummary(EMPTY_PRE_LEAD_SUMMARY);
+      return;
+    }
+    try {
+      const summary = await fetchPreLeadSummary();
+      setPreLeadSummary(summary);
+    } catch {
+      // Non-fatal
+    }
+  }, [enabled, canUseNotepad]);
 
   const refreshNotepadSummary = useCallback(async () => {
     if (!enabled || !canUseNotepad) {
@@ -140,13 +156,15 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
     setState({ companies: boot.companies, contacts: boot.contacts });
     setMetrics(m);
     void refreshNotepadSummary();
-  }, [refreshNotepadSummary]);
+    void refreshPreLeadSummary();
+  }, [refreshNotepadSummary, refreshPreLeadSummary]);
 
   useEffect(() => {
     if (!enabled) {
       setState({ companies: [], contacts: [] });
       setMetrics(emptyMetrics);
       setNotepadSummary(EMPTY_NOTEPAD_SUMMARY);
+      setPreLeadSummary(EMPTY_PRE_LEAD_SUMMARY);
       setActiveNotepadTarget(null);
       setLoading(false);
       return;
@@ -158,14 +176,15 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
       .finally(() => setLoading(false));
   }, [enabled, refresh]);
 
-  // Periodically poll unread notepad notifications so Admin/Caller see dots promptly.
+  // Periodically poll unread notepad & pre-lead notifications so Admin/Caller see dots promptly.
   useEffect(() => {
     if (!enabled || !canUseNotepad) return;
     const id = window.setInterval(() => {
       void refreshNotepadSummary();
+      void refreshPreLeadSummary();
     }, 20_000);
     return () => window.clearInterval(id);
-  }, [enabled, canUseNotepad, refreshNotepadSummary]);
+  }, [enabled, canUseNotepad, refreshNotepadSummary, refreshPreLeadSummary]);
 
   const addCompany = useCallback(
     async (partial: Partial<Company> & { companyName: string }) => {
@@ -423,12 +442,14 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
       error,
       canDelete,
       notepadSummary,
+      preLeadSummary,
       activeNotepadTarget,
       openNotepad,
       closeNotepad,
       getNotepadMeta,
       markNotepadRead,
       refreshNotepadSummary,
+      refreshPreLeadSummary,
       addCompany,
       updateCompany,
       deleteCompany,
@@ -451,12 +472,14 @@ export function useCrmStore(enabled: boolean, userRole?: string) {
       error,
       canDelete,
       notepadSummary,
+      preLeadSummary,
       activeNotepadTarget,
       openNotepad,
       closeNotepad,
       getNotepadMeta,
       markNotepadRead,
       refreshNotepadSummary,
+      refreshPreLeadSummary,
       addCompany,
       updateCompany,
       deleteCompany,

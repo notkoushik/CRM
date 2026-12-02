@@ -14,6 +14,7 @@ import { SettingsPage } from './components/SettingsPage';
 import { HandoffsPage, ProjectsPage } from './components/Projects';
 import { LoginPage } from './components/LoginPage';
 import { CallDesk } from './components/CallDesk';
+import { PreLeads } from './components/PreLeads';
 import { ClientNotepadModal, GlobalNotepadBell } from './components/ClientNotepad';
 import { Skeleton, SkeletonRows } from './components/ui';
 import { PAGE_TITLE } from './lib/nav';
@@ -24,9 +25,10 @@ const SdrActivity = lazy(() =>
 );
 
 const ADMIN_ONLY_PAGES: Page[] = ['activity', 'users', 'settings'];
-const DEVELOPER_HIDDEN_PAGES: Page[] = ['calls', 'handoffs', 'import', 'pipeline', 'contacts', 'activity', 'users', 'settings'];
+const DEVELOPER_HIDDEN_PAGES: Page[] = ['pre-leads', 'calls', 'handoffs', 'import', 'pipeline', 'contacts', 'activity', 'users', 'settings'];
 const ALL_PAGES: Page[] = [
   'dashboard',
+  'pre-leads',
   'calls',
   'import',
   'pipeline',
@@ -366,6 +368,7 @@ export default function App() {
               brandName={config.brandName}
               logoUrl={config.logoUrl}
               unreadNotepadCount={store.notepadSummary.totalUnreadCount}
+              preLeadAttentionCount={store.preLeadSummary.attentionCount}
               className="h-full w-full"
             />
           </div>
@@ -381,6 +384,7 @@ export default function App() {
         brandName={config.brandName}
         logoUrl={config.logoUrl}
         unreadNotepadCount={store.notepadSummary.totalUnreadCount}
+        preLeadAttentionCount={store.preLeadSummary.attentionCount}
         className="sticky top-0 hidden h-[100dvh] lg:flex"
       />
 
@@ -454,6 +458,14 @@ export default function App() {
                 currentUserId={auth.user.id}
               />
             ) : null}
+            {page === 'pre-leads' && auth.user.role !== 'developer' ? (
+              <PreLeads
+                store={store}
+                userRole={auth.user.role}
+                currentUserId={auth.user.id}
+                onNavigate={(p, companyId) => navigate(p, companyId)}
+              />
+            ) : null}
             {page === 'calls' ? (
               <CallDesk
                 store={store}
@@ -517,6 +529,7 @@ export default function App() {
         onNavigate={navigate}
         userRole={auth.user.role}
         unreadNotepadCount={store.notepadSummary.totalUnreadCount}
+        preLeadAttentionCount={store.preLeadSummary.attentionCount}
       />
 
       <ClientNotepadModal

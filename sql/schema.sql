@@ -662,3 +662,65 @@ CREATE TABLE IF NOT EXISTS client_notepad_reads (
 
 CREATE INDEX IF NOT EXISTS client_notepad_reads_scope_idx
   ON client_notepad_reads (scope_type, scope_id, user_id);
+
+-- ─── Pre-Leads (WhatsApp Inquiry & Parallel Voice Note Triage) ───────────────
+
+CREATE TABLE IF NOT EXISTS pre_leads (
+  id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  phone                TEXT NOT NULL,
+  normalized_phone     TEXT NOT NULL,
+  client_name          TEXT NOT NULL DEFAULT '',
+  company_name         TEXT NOT NULL DEFAULT '',
+  source               TEXT NOT NULL DEFAULT 'WhatsApp',
+  status               TEXT NOT NULL DEFAULT 'new'
+                       CHECK (status IN ('new', 'in_progress', 'follow_up', 'converted', 'not_interested', 'other')),
+  status_reason        TEXT NOT NULL DEFAULT '',
+  call_count           INTEGER NOT NULL DEFAULT 0 CHECK (call_count >= 0),
+  last_called_at       TIMESTAMPTZ,
+  assigned_to          UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_by           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  acknowledged_by      UUID REFERENCES users(id) ON DELETE SET NULL,
+  acknowledged_at      TIMESTAMPTZ,
+  needs_caller_ack     BOOLEAN NOT NULL DEFAULT TRUE,
+  converted_company_id UUID REFERENCES companies(id) ON DELETE SET NULL,
+  converted_contact_id UUID REFERENCES contacts(id) ON DELETE SET NULL,
+  converted_by         UUID REFERENCES users(id) ON DELETE SET NULL,
+  converted_at         TIMESTAMPTZ,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS pre_leads_status_updated_idx
+  ON pre_leads (status, updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS pre_leads_normalized_phone_idx
+  ON pre_leads (normalized_phone);
+
+CREATE INDEX IF NOT EXISTS pre_leads_assigned_idx
+  ON pre_leads (assigned_to, status);
+
+CREATE TABLE IF NOT EXISTS pre_lead_notes (
+  id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  pre_lead_id        UUID NOT NULL REFERENCES pre_leads(id) ON DELETE CASCADE,
+  author_id          UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  author_role        TEXT NOT NULL,
+  note_kind          TEXT NOT NULL DEFAULT 'note'
+                     CHECK (note_kind IN ('note', 'voice_transcript', 'voice_audio', 'call_attempt', 'acknowledgement', 'status_change')),
+  content            TEXT NOT NULL DEFAULT '',
+  audio_data         BYTEA,
+  audio_mime         TEXT,
+  audio_duration_sec INTEGER,
+  acknowledged_by    UUID REFERENCES users(id) ON DELETE SET NULL,
+  acknowledged_at    TIMESTAMPTZ,
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS pre_lead_notes_lead_created_idx
+  ON pre_lead_notes (pre_lead_id, created_at ASC);
+
+CREATE TABLE IF NOT EXISTS pre_lead_reads (
+  user_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  pre_lead_id   UUID NOT NULL REFERENCES pre_leads(id) ON DELETE CASCADE,
+  last_read_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, pre_lead_id)
+);

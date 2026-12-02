@@ -8,6 +8,7 @@ export const NAV_ITEMS: {
   adminOnly?: boolean;
 }[] = [
   { id: 'dashboard', label: 'Dashboard', hint: 'Today at a glance', short: 'Home' },
+  { id: 'pre-leads', label: 'Pre-Leads', hint: 'WhatsApp calls & voice notes', short: 'Pre-Leads' },
   { id: 'calls', label: 'Call Desk', hint: 'Daily call queue & dialer', short: 'Calls' },
   { id: 'pipeline', label: 'Leads', hint: 'Client lead stages', short: 'Leads' },
   { id: 'import', label: 'Import Leads', hint: 'Paste daily table', short: 'Import' },
@@ -33,6 +34,7 @@ export const NAV_ITEMS: {
 
 export const PAGE_TITLE: Record<Page, string> = {
   dashboard: 'Dashboard',
+  'pre-leads': 'Pre-Leads',
   calls: 'Call Desk',
   import: 'Import Leads',
   pipeline: 'Leads',
@@ -51,6 +53,7 @@ export function navItemsForRole(role?: string) {
   const items = NAV_ITEMS.filter((item) => !item.adminOnly || role === 'admin' || role === 'founder');
   if (role === 'sdr') {
     return items.map((item) => {
+      if (item.id === 'pre-leads') return { ...item, label: 'Pre-Leads', hint: 'WhatsApp notes & ack queue' };
       if (item.id === 'calls') return { ...item, label: 'Call Desk', hint: 'Your live call queue & dialer' };
       if (item.id === 'pipeline') return { ...item, label: 'My Leads', hint: 'Your assigned leads' };
       if (item.id === 'contacts') return { ...item, label: 'Clients', hint: 'People you work with' };

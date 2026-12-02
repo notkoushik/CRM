@@ -28,6 +28,7 @@ import { registerProjectRoutes } from './projects.js';
 import { registerCallLogRoutes } from './callLogs.js';
 import { registerExotelRoutes } from './exotel.js';
 import { createClientNote, registerNotepadRoutes } from './notepad.js';
+import { registerPreLeadRoutes } from './preLeads.js';
 import { normalizeSourceLabel } from '../src/lib/sources.js';
 import {
   createSession,
@@ -1955,6 +1956,7 @@ registerProjectRoutes(app, pool);
 registerCallLogRoutes(app, pool);
 registerExotelRoutes(app, pool);
 registerNotepadRoutes(app, pool);
+registerPreLeadRoutes(app, pool);
 
 if (process.env.NODE_ENV === 'production') {
   const distPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');

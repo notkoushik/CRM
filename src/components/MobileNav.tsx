@@ -7,6 +7,7 @@ interface MobileNavProps {
   onNavigate: (page: Page) => void;
   userRole?: string;
   unreadNotepadCount?: number;
+  preLeadAttentionCount?: number;
 }
 
 function NavIcon({ page }: { page: Page }) {
@@ -18,6 +19,13 @@ function NavIcon({ page }: { page: Page }) {
           <rect x="14" y="3" width="7" height="5" />
           <rect x="14" y="12" width="7" height="9" />
           <rect x="3" y="16" width="7" height="5" />
+        </svg>
+      );
+    case 'pre-leads':
+      return (
+        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          <path d="M12 7v5" />
         </svg>
       );
     case 'calls':
@@ -96,7 +104,13 @@ function NavIcon({ page }: { page: Page }) {
   }
 }
 
-export function MobileNav({ page, onNavigate, userRole, unreadNotepadCount = 0 }: MobileNavProps) {
+export function MobileNav({
+  page,
+  onNavigate,
+  userRole,
+  unreadNotepadCount = 0,
+  preLeadAttentionCount = 0,
+}: MobileNavProps) {
   const items = navItemsForRole(userRole);
 
   return (
@@ -108,7 +122,10 @@ export function MobileNav({ page, onNavigate, userRole, unreadNotepadCount = 0 }
       <div className="mx-auto flex min-w-max justify-around">
         {items.map((item) => {
           const active = page === item.id;
-          const showDot = unreadNotepadCount > 0 && (item.id === 'dashboard' || item.id === 'pipeline' || item.id === 'calls');
+          const showNotepadDot = unreadNotepadCount > 0 && (item.id === 'dashboard' || item.id === 'pipeline' || item.id === 'calls');
+          const showPreLeadDot = preLeadAttentionCount > 0 && item.id === 'pre-leads';
+          const showDot = showNotepadDot || showPreLeadDot;
+          const dotCount = showPreLeadDot ? preLeadAttentionCount : unreadNotepadCount;
           return (
             <button
               key={item.id}
@@ -127,7 +144,7 @@ export function MobileNav({ page, onNavigate, userRole, unreadNotepadCount = 0 }
                 <NavIcon page={item.id} />
                 {showDot ? (
                   <span className="absolute -top-0.5 -right-0.5">
-                    <NotificationDot size="xs" count={unreadNotepadCount} />
+                    <NotificationDot size="xs" count={dotCount} />
                   </span>
                 ) : null}
               </span>

@@ -11,6 +11,7 @@ interface SidebarProps {
   brandName?: string;
   logoUrl?: string;
   unreadNotepadCount?: number;
+  preLeadAttentionCount?: number;
   className?: string;
 }
 
@@ -23,6 +24,14 @@ function PageIcon({ page }: { page: Page }) {
           <rect x="14" y="3" width="7" height="5" rx="1" />
           <rect x="14" y="12" width="7" height="9" rx="1" />
           <rect x="3" y="16" width="7" height="5" rx="1" />
+        </svg>
+      );
+    case 'pre-leads':
+      return (
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          <path d="M12 7v5" />
+          <path d="M9.5 9.5a2.5 2.5 0 0 1 5 0" />
         </svg>
       );
     case 'calls':
@@ -107,6 +116,7 @@ export function Sidebar({
   brandName = 'Skylance CRM',
   logoUrl = '',
   unreadNotepadCount = 0,
+  preLeadAttentionCount = 0,
   className = '',
 }: SidebarProps) {
   const items = navItemsForRole(userRole);
@@ -185,6 +195,15 @@ export function Sidebar({
                   size="xs"
                   title={`${unreadNotepadCount} unread notepad update${unreadNotepadCount === 1 ? '' : 's'}`}
                 />
+              ) : null}
+              {preLeadAttentionCount > 0 && item.id === 'pre-leads' ? (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                    active ? 'bg-white/25 text-white' : 'bg-rose-600 text-white'
+                  }`}
+                >
+                  {preLeadAttentionCount}
+                </span>
               ) : null}
               {active ? (
                 <div className="h-1.5 w-1.5 rounded-full bg-white" />
