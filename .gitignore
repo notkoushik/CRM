@@ -11,6 +11,7 @@ node_modules
 .local-storage/
 dist
 dist-ssr
+/CRM_mobile/android/build/
 
 # Local secrets
 .env
@@ -33,12 +34,16 @@ blob-report
 
 # AI and editor metadata
 .agent/
+/.agents/
+/.worktrees/
 .claude/
 .cursor/*
 !.cursor/skills/
-!.cursor/skills/**
+.cursor/skills/*
+!.cursor/skills/zero-cost-crm-workflow/
 AGENTS.md
 CLAUDE.md
+/GEMINI.md
 
 # Editor directories and files
 .vscode/*
