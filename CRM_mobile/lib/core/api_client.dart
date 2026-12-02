@@ -18,10 +18,7 @@ class ApiException implements Exception {
 class CrmApiClient {
   CrmApiClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();
 
-  static const defaultBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:4000',
-  );
+  static const defaultBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   static const _kBaseUrlKey = 'crm_base_url';
   static const _kCookiesKey = 'crm_cookies';
@@ -35,12 +32,40 @@ class CrmApiClient {
 
   String get baseUrl => _baseUrl;
 
+  static bool isHostedUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      return false;
+    }
+    final host = uri.host.toLowerCase();
+    return host != 'localhost' &&
+        !host.endsWith('.localhost') &&
+        host != '::1' &&
+        !host.startsWith('127.') &&
+        host != '10.0.2.2';
+  }
+
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedUrl = prefs.getString(_kBaseUrlKey);
-    if (savedUrl != null && savedUrl.isNotEmpty) {
-      _baseUrl = savedUrl;
+    final savedUrl = prefs.getString(_kBaseUrlKey) ?? '';
+    _baseUrl = defaultBaseUrl.isNotEmpty
+        ? defaultBaseUrl
+        : (isHostedUrl(savedUrl) ? savedUrl : '');
+    if (_baseUrl != savedUrl) {
+      await clearSession();
+      if (_baseUrl.isEmpty) {
+        await prefs.remove(_kBaseUrlKey);
+      } else {
+        await prefs.setString(_kBaseUrlKey, _baseUrl);
+      }
+      return;
     }
+    if (_baseUrl.isEmpty) return;
     final rawCookies = prefs.getString(_kCookiesKey);
     if (rawCookies != null && rawCookies.isNotEmpty) {
       final decoded = jsonDecode(rawCookies) as Map<String, dynamic>;
@@ -131,6 +156,9 @@ class CrmApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) async {
+    if (_baseUrl.isEmpty) {
+      throw ApiException(0, 'Set the HTTPS CRM address in Server Settings.');
+    }
     final session = _sessionGeneration;
     final uri = Uri.parse('$_baseUrl$path');
     final isMutation = method != 'GET' && method != 'HEAD';

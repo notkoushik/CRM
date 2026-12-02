@@ -42,38 +42,54 @@ void main() {
     },
   );
 
-  testWidgets('server settings expose the configured HTTPS deployment', (
+  testWidgets('production sign-in replaces a saved local server and session', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({
+      'crm_base_url': 'http://127.0.0.1:4000',
+      'crm_saved_server_urls': ['http://10.0.2.2:4000'],
+      'crm_cookies': '{"token":"old-local-session"}',
+    });
+    final requests = <http.Request>[];
     final controller = PreLeadsController(
       CrmApiClient(
-        httpClient: MockClient((_) async => http.Response('{}', 401)),
+        httpClient: MockClient((request) async {
+          requests.add(request);
+          return http.Response('{}', 401);
+        }),
       ),
     );
     await controller.bootstrapAuth();
-    await controller.api.setBaseUrl('http://127.0.0.1:4000');
     await tester.pumpWidget(CrmMobileApp(controller: controller));
+    final configured = CrmApiClient.defaultBaseUrl;
+    expect(find.textContaining('127.0.0.1'), findsNothing);
+    if (configured.startsWith('https://')) {
+      expect(find.text(configured), findsOneWidget);
+      expect(requests.single.url.toString(), '$configured/api/auth/me');
+      expect(requests.single.headers['cookie'], isNull);
+    } else {
+      expect(requests, isEmpty);
+    }
+
     await tester.tap(find.byTooltip('Server Settings'));
     await tester.pumpAndSettle();
-
-    final configured = Uri.parse(CrmApiClient.defaultBaseUrl);
-    if (configured.scheme == 'https') {
-      final preset = find.widgetWithText(ActionChip, 'Hosted CRM');
-      expect(preset, findsOneWidget);
-      await tester.tap(preset);
-      await tester.pump();
-      expect(
-        tester.widget<TextField>(find.byType(TextField).last).controller!.text,
-        configured.toString(),
+    expect(find.textContaining('Android Emulator'), findsNothing);
+    expect(find.textContaining('Localhost'), findsNothing);
+    expect(find.textContaining('10.0.2.2'), findsNothing);
+    final restored = CrmApiClient();
+    await restored.init();
+    expect(
+      restored.baseUrl,
+      configured.startsWith('https://') ? configured : '',
+    );
+    if (configured.isEmpty) {
+      await tester.enterText(
+        find.byType(TextFormField),
+        'https://crm.example.test',
       );
       await tester.tap(find.text('Save Server URL'));
       await tester.pumpAndSettle();
-      expect(find.byType(ActionChip), findsNothing);
-      final restored = CrmApiClient();
-      await restored.init();
-      expect(restored.baseUrl, configured.toString());
-    } else {
-      expect(find.textContaining('Android Emulator'), findsOneWidget);
+      expect(find.text('https://crm.example.test'), findsOneWidget);
     }
   });
 
@@ -118,6 +134,7 @@ void main() {
           return response.future;
         }),
       );
+      await api.setBaseUrl('https://crm.example.test');
       final previous = api.request('GET', '/api/pre-leads/previous-account');
       await started.future;
       await api.clearSession();
@@ -153,6 +170,9 @@ void main() {
       ),
     );
     await controller.bootstrapAuth();
+    if (controller.api.baseUrl.isEmpty) {
+      await controller.api.setBaseUrl('https://crm.example.test');
+    }
     await controller.login(email: 'dev@example.test', password: 'fixture');
     await tester.pumpWidget(CrmMobileApp(controller: controller));
 

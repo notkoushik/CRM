@@ -1,6 +1,6 @@
 # Mobile server and account switching
 
-Expose the HTTPS deployment supplied at build time in Server Settings, alongside the current local presets. Save the selected server on the device. Clear the session when the server changes.
+Use the server supplied at build time automatically and display its address on sign-in and in Server Settings. Replace older saved server addresses and clear the session when the server changes. Builds without a configured server accept a hosted HTTPS address in Server Settings.
 
 Use the existing CRM authentication for each account. Offer Caller, Admin, and Developer shortcuts on sign-in and remember the last successfully authenticated email per role and server. The server determines the account role. Keep passwords out of the remembered account data.
 

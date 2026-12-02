@@ -17,3 +17,9 @@
 - [x] Implement server and email persistence in `CRM_mobile/lib/core/api_client.dart`, role-aware login and logout in `CRM_mobile/lib/providers/pre_leads_controller.dart`, and the UI in `CRM_mobile/lib/main.dart`, `CRM_mobile/lib/ui/login_screen.dart`, and `CRM_mobile/lib/ui/pre_leads_screen.dart`.
 - [x] Run the Flutter tests, Dart analysis, and Android build with the configured HTTPS deployment.
 - [x] Run the npm checks in the required order. Lint, unit tests, and build passed. API tests reported five failures in contact and project workflows. Browser testing stopped after repeated failures at the shared login locator.
+
+## Production sign-in correction
+
+- [x] Reproduce an older saved Localhost address overriding the configured HTTPS build. Add assertions for the first auth request, the login address, and the Server Settings choices in `CRM_mobile/test/account_switching_test.dart`.
+- [x] Use the configured deployment at startup, discard the old server session, and remove local settings choices in `CRM_mobile/lib/core/api_client.dart` and `CRM_mobile/lib/ui/login_screen.dart`.
+- [x] Run Flutter tests with and without a configured deployment. Install the Vercel build over the existing Android installation and verify the active URL on the login screen.

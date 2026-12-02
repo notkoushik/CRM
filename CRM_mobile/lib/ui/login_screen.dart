@@ -13,12 +13,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   static const _kSavedUrlsKey = 'crm_saved_server_urls';
-  static final _serverPresets = [
-    if (Uri.tryParse(CrmApiClient.defaultBaseUrl)?.scheme == 'https')
-      ('Hosted CRM', CrmApiClient.defaultBaseUrl),
-    ('Android Emulator', 'http://10.0.2.2:4000'),
-    ('Localhost', 'http://127.0.0.1:4000'),
-  ];
+  static const _hasConfiguredServer = CrmApiClient.defaultBaseUrl != '';
 
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
@@ -30,7 +25,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     _activeUrl = widget.controller.api.baseUrl;
-    _loadSavedUrls();
+    if (!_hasConfiguredServer) _loadSavedUrls();
   }
 
   @override
@@ -44,7 +39,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final prefs = await SharedPreferences.getInstance();
     final list = prefs.getStringList(_kSavedUrlsKey) ?? [];
     if (!mounted) return;
-    setState(() => _savedCustomUrls = list);
+    setState(
+      () => _savedCustomUrls = list.where(CrmApiClient.isHostedUrl).toList(),
+    );
   }
 
   Future<void> _saveServerUrl(String rawUrl) async {
@@ -52,8 +49,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (cleaned.isEmpty) return;
     await widget.controller.api.setBaseUrl(cleaned);
 
-    final isPreset = _serverPresets.any((p) => p.$2 == cleaned);
-    if (!isPreset && !_savedCustomUrls.contains(cleaned)) {
+    if (!_savedCustomUrls.contains(cleaned)) {
       final next = [cleaned, ..._savedCustomUrls].take(5).toList();
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(_kSavedUrlsKey, next);
@@ -84,7 +80,25 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _openServerSettings() async {
+    if (_hasConfiguredServer) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Server Settings'),
+          content: SelectableText(_activeUrl),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final urlCtrl = TextEditingController(text: _activeUrl);
+    final urlField = GlobalKey<FormFieldState<String>>();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -108,54 +122,39 @@ class _LoginScreenState extends State<LoginScreen> {
                 'Server Settings',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Save your CRM backend URL here so you never need --dart-define.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-              ),
               const SizedBox(height: 14),
-              TextField(
+              TextFormField(
+                key: urlField,
                 controller: urlCtrl,
                 keyboardType: TextInputType.url,
+                validator: (url) => CrmApiClient.isHostedUrl(url ?? '')
+                    ? null
+                    : 'Enter an HTTPS CRM address.',
                 decoration: const InputDecoration(
                   labelText: 'API Base URL',
                   hintText: 'https://your-crm.vercel.app',
                   border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Saved & Quick Presets',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF64748B),
+              if (_savedCustomUrls.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final url in _savedCustomUrls)
+                      ActionChip(
+                        avatar: const Icon(Icons.cloud_done_rounded, size: 16),
+                        label: Text(url, style: const TextStyle(fontSize: 11)),
+                        onPressed: () => urlCtrl.text = url,
+                      ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ..._savedCustomUrls.map(
-                    (u) => ActionChip(
-                      avatar: const Icon(Icons.cloud_done_rounded, size: 16),
-                      label: Text(u, style: const TextStyle(fontSize: 11)),
-                      onPressed: () => urlCtrl.text = u,
-                    ),
-                  ),
-                  ..._serverPresets.map(
-                    (p) => ActionChip(
-                      label: Text(p.$1, style: const TextStyle(fontSize: 11)),
-                      tooltip: p.$2,
-                      onPressed: () => urlCtrl.text = p.$2,
-                    ),
-                  ),
-                ],
-              ),
+              ],
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () async {
+                  if (!(urlField.currentState?.validate() ?? false)) return;
                   await _saveServerUrl(urlCtrl.text);
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
@@ -176,6 +175,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    if (_activeUrl.isEmpty) return;
     await widget.controller.login(
       email: _emailCtrl.text,
       password: _passCtrl.text,
@@ -283,7 +283,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  _activeUrl,
+                                  _activeUrl.isEmpty
+                                      ? 'Set CRM server'
+                                      : _activeUrl,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -293,14 +295,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                               ),
-                              const Text(
-                                'Change',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF0D9488),
+                              if (!_hasConfiguredServer &&
+                                  _activeUrl.isNotEmpty)
+                                const Text(
+                                  'Change',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF0D9488),
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                         ),
@@ -363,7 +367,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 12),
                       ],
                       FilledButton(
-                        onPressed: c.authLoading ? null : _submit,
+                        onPressed: c.authLoading || _activeUrl.isEmpty
+                            ? null
+                            : _submit,
                         style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFF0D9488),
                           padding: const EdgeInsets.symmetric(vertical: 14),
