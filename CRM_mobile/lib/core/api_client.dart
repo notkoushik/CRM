@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -155,5 +156,24 @@ class CrmApiClient {
       );
     }
     return map;
+  }
+
+  Future<Uint8List> downloadBytes(String urlOrPath) async {
+    final uri = urlOrPath.startsWith('http')
+        ? Uri.parse(urlOrPath)
+        : Uri.parse(_baseUrl).resolve(urlOrPath);
+    final headers = <String, String>{};
+    if (_cookies.isNotEmpty) {
+      headers['Cookie'] = _cookies.entries
+          .map((e) => '${e.key}=${e.value}')
+          .join('; ');
+    }
+    final res = await _http.get(uri, headers: headers).timeout(
+          const Duration(seconds: 20),
+        );
+    if (res.statusCode >= 400) {
+      throw ApiException(res.statusCode, 'Download failed (${res.statusCode})');
+    }
+    return res.bodyBytes;
   }
 }

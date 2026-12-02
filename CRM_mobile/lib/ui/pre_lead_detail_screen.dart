@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/pre_lead.dart';
 import '../providers/pre_leads_controller.dart';
@@ -33,6 +36,7 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
   int _composerResetKey = 0;
   final AudioPlayer _timelinePlayer = AudioPlayer();
   String? _playingNoteId;
+  String? _loadingAudioNoteId;
 
   static const _quickChips = [
     ("Didn't pick up", "Called client on WhatsApp number — didn't pick up."),
@@ -149,17 +153,26 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
       if (mounted) setState(() => _playingNoteId = null);
       return;
     }
+    if (_loadingAudioNoteId != null) return;
     final rawUrl = note.audioUrl;
     if (rawUrl == null || rawUrl.isEmpty) return;
-    final resolved = rawUrl.startsWith('http')
-        ? rawUrl
-        : Uri.parse(widget.controller.api.baseUrl).resolve(rawUrl).toString();
+
+    setState(() => _loadingAudioNoteId = note.id);
     try {
+      final dir = await getTemporaryDirectory();
+      final cachedFile = File('${dir.path}/prelead_note_${note.id}.m4a');
+      if (!await cachedFile.exists() || await cachedFile.length() == 0) {
+        final bytes = await widget.controller.api.downloadBytes(rawUrl);
+        await cachedFile.writeAsBytes(bytes, flush: true);
+      }
+
       await _timelinePlayer.stop();
-      await _timelinePlayer.play(UrlSource(resolved));
+      await _timelinePlayer.play(DeviceFileSource(cachedFile.path));
       if (mounted) setState(() => _playingNoteId = note.id);
     } catch (e) {
       _showSnack('Could not play audio: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _loadingAudioNoteId = null);
     }
   }
 
@@ -688,18 +701,30 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(
-                                            _playingNoteId == note.id
-                                                ? Icons.stop_circle_rounded
-                                                : Icons.play_circle_fill_rounded,
-                                            size: 20,
-                                            color: const Color(0xFF0284C7),
-                                          ),
+                                          if (_loadingAudioNoteId == note.id)
+                                            const SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Color(0xFF0284C7),
+                                              ),
+                                            )
+                                          else
+                                            Icon(
+                                              _playingNoteId == note.id
+                                                  ? Icons.stop_circle_rounded
+                                                  : Icons.play_circle_fill_rounded,
+                                              size: 20,
+                                              color: const Color(0xFF0284C7),
+                                            ),
                                           const SizedBox(width: 6),
                                           Text(
-                                            _playingNoteId == note.id
-                                                ? 'Stop Voice Clip'
-                                                : 'Play Voice Clip',
+                                            _loadingAudioNoteId == note.id
+                                                ? 'Loading Voice…'
+                                                : (_playingNoteId == note.id
+                                                    ? 'Stop Voice Clip'
+                                                    : 'Play Voice Clip'),
                                             style: const TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w700,
