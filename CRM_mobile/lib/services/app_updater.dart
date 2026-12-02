@@ -61,21 +61,82 @@ bool isRemoteVersionNewer(
 }
 
 class AppUpdater {
+  static const _latestReleaseUrl =
+      'https://api.github.com/repos/notkoushik/CRM/releases/latest';
   static const _releasesUrl =
       'https://api.github.com/repos/notkoushik/CRM/releases?per_page=10';
+
+  static const _headers = {
+    'Accept': 'application/vnd.github+json',
+    'User-Agent': 'Skylance-CRM-Mobile',
+    'Cache-Control': 'no-cache',
+  };
+
+  static AppUpdateInfo? _parseReleaseForUpdate(
+    Map<String, dynamic> data,
+    PackageInfo pkg,
+    String currentLabel,
+  ) {
+    if (data['draft'] == true || data['prerelease'] == true) return null;
+    final tagName = (data['tag_name'] ?? '').toString();
+    if (tagName.isEmpty) return null;
+
+    final assets = (data['assets'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final apkAsset = assets.cast<Map<String, dynamic>?>().firstWhere(
+          (a) => (a?['name'] ?? '').toString().toLowerCase().endsWith('.apk'),
+          orElse: () => null,
+        );
+    final apkUrl = (apkAsset?['browser_download_url'] ?? '').toString();
+    if (apkUrl.isEmpty) return null;
+
+    if (!isRemoteVersionNewer(pkg.version, pkg.buildNumber, tagName)) {
+      return null;
+    }
+
+    final cleanLatest = tagName.replaceFirst(RegExp(r'^(mobile-v|v)'), '');
+    return AppUpdateInfo(
+      currentVersion: currentLabel,
+      latestVersion: cleanLatest,
+      tagName: tagName,
+      releaseNotes: (data['body'] ?? '').toString().trim(),
+      apkUrl: apkUrl,
+    );
+  }
 
   static Future<({AppUpdateInfo? update, String currentVersion})>
       checkForUpdate() async {
     final pkg = await PackageInfo.fromPlatform();
     final currentLabel = '${pkg.version}+${pkg.buildNumber}';
 
-    final res = await http.get(
-      Uri.parse(_releasesUrl),
-      headers: const {
-        'Accept': 'application/vnd.github+json',
-        'User-Agent': 'Skylance-CRM-Mobile',
-      },
-    ).timeout(const Duration(seconds: 12));
+    // 1. Check /releases/latest first (always freshest on GitHub CDN).
+    final latestRes = await http
+        .get(Uri.parse(_latestReleaseUrl), headers: _headers)
+        .timeout(const Duration(seconds: 12));
+
+    if (latestRes.statusCode == 403 || latestRes.statusCode == 429) {
+      throw Exception('GitHub API rate limit reached. Try again in a few minutes.');
+    }
+    if (latestRes.statusCode == 200) {
+      final latestData = jsonDecode(latestRes.body) as Map<String, dynamic>;
+      final update = _parseReleaseForUpdate(latestData, pkg, currentLabel);
+      if (update != null) {
+        return (update: update, currentVersion: currentLabel);
+      }
+      // If /releases/latest has an APK and it's not newer, we're up to date.
+      final hasApk = (latestData['assets'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .any((a) => (a['name'] ?? '').toString().toLowerCase().endsWith('.apk'));
+      if (hasApk) {
+        return (update: null, currentVersion: currentLabel);
+      }
+    }
+
+    // 2. Fallback to /releases?per_page=10 (e.g. if no releases yet or latest wasn't an APK).
+    final res = await http
+        .get(Uri.parse(_releasesUrl), headers: _headers)
+        .timeout(const Duration(seconds: 12));
 
     if (res.statusCode == 404) {
       return (update: null, currentVersion: currentLabel);
@@ -88,41 +149,13 @@ class AppUpdater {
     }
 
     final releases = (jsonDecode(res.body) as List<dynamic>? ?? [])
-        .whereType<Map<String, dynamic>>()
-        .where((r) => r['draft'] != true && r['prerelease'] != true)
-        .toList();
+        .whereType<Map<String, dynamic>>();
 
     for (final data in releases) {
-      final tagName = (data['tag_name'] ?? '').toString();
-      if (tagName.isEmpty) continue;
-
-      final assets = (data['assets'] as List<dynamic>? ?? [])
-          .whereType<Map<String, dynamic>>()
-          .toList();
-      final apkAsset = assets.cast<Map<String, dynamic>?>().firstWhere(
-            (a) =>
-                (a?['name'] ?? '').toString().toLowerCase().endsWith('.apk'),
-            orElse: () => null,
-          );
-      final apkUrl = (apkAsset?['browser_download_url'] ?? '').toString();
-      if (apkUrl.isEmpty) continue;
-
-      if (!isRemoteVersionNewer(pkg.version, pkg.buildNumber, tagName)) {
-        return (update: null, currentVersion: currentLabel);
+      final update = _parseReleaseForUpdate(data, pkg, currentLabel);
+      if (update != null) {
+        return (update: update, currentVersion: currentLabel);
       }
-
-      final cleanLatest = tagName.replaceFirst(RegExp(r'^(mobile-v|v)'), '');
-
-      return (
-        update: AppUpdateInfo(
-          currentVersion: currentLabel,
-          latestVersion: cleanLatest,
-          tagName: tagName,
-          releaseNotes: (data['body'] ?? '').toString().trim(),
-          apkUrl: apkUrl,
-        ),
-        currentVersion: currentLabel,
-      );
     }
 
     return (update: null, currentVersion: currentLabel);
