@@ -1,18 +1,41 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../models/pre_lead.dart';
+
+class VoiceAudioAttachment {
+  const VoiceAudioAttachment({
+    required this.base64,
+    required this.mime,
+    required this.durationSec,
+    required this.filePath,
+  });
+
+  final String base64;
+  final String mime;
+  final int durationSec;
+  final String filePath;
+}
 
 class VoiceNoteComposer extends StatefulWidget {
   const VoiceNoteComposer({
     super.key,
     required this.controller,
     required this.onVoiceUsed,
+    this.onAudioChanged,
     this.hintText = 'Tap Speak to convert voice to words, or type…',
     this.maxLines = 3,
   });
 
   final TextEditingController controller;
   final VoidCallback onVoiceUsed;
+  final ValueChanged<VoiceAudioAttachment?>? onAudioChanged;
   final String hintText;
   final int maxLines;
 
@@ -22,19 +45,48 @@ class VoiceNoteComposer extends StatefulWidget {
 
 class _VoiceNoteComposerState extends State<VoiceNoteComposer> {
   final SpeechToText _speech = SpeechToText();
+  final AudioRecorder _recorder = AudioRecorder();
+  final AudioPlayer _player = AudioPlayer();
+
   bool _listening = false;
+  bool _recording = false;
+  bool _playing = false;
+  int _recordSec = 0;
+  Timer? _recordTimer;
+  VoiceAudioAttachment? _attachment;
   String _interim = '';
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _player.onPlayerComplete.listen((_) {
+      if (mounted) setState(() => _playing = false);
+    });
+  }
+
+  @override
   void dispose() {
+    _recordTimer?.cancel();
     if (_listening) {
       _speech.stop();
     }
+    if (_recording) {
+      _recorder.stop();
+    }
+    _recorder.dispose();
+    _player.dispose();
     super.dispose();
   }
 
+  String _formatDuration(int sec) {
+    final m = (sec ~/ 60).toString();
+    final s = (sec % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
   Future<void> _toggleListen() async {
+    if (_recording) return;
     if (_listening) {
       await _speech.stop();
       setState(() {
@@ -97,6 +149,99 @@ class _VoiceNoteComposerState extends State<VoiceNoteComposer> {
     );
   }
 
+  Future<void> _toggleRecord() async {
+    if (_listening) {
+      await _speech.stop();
+      setState(() {
+        _listening = false;
+        _interim = '';
+      });
+    }
+
+    if (_recording) {
+      _recordTimer?.cancel();
+      final path = await _recorder.stop();
+      final duration = _recordSec < 1 ? 1 : _recordSec;
+      setState(() => _recording = false);
+
+      if (path == null || path.isEmpty) return;
+      final file = File(path);
+      if (!await file.exists()) return;
+
+      final bytes = await file.readAsBytes();
+      final attachment = VoiceAudioAttachment(
+        base64: base64Encode(bytes),
+        mime: 'audio/mp4',
+        durationSec: duration,
+        filePath: path,
+      );
+      if (!mounted) return;
+      setState(() => _attachment = attachment);
+      widget.onAudioChanged?.call(attachment);
+      return;
+    }
+
+    setState(() => _error = null);
+    final hasPerm = await _recorder.hasPermission();
+    if (!hasPerm) {
+      setState(() {
+        _error = 'Microphone permission denied. Please allow microphone access.';
+      });
+      return;
+    }
+
+    if (_playing) {
+      await _player.stop();
+      setState(() => _playing = false);
+    }
+
+    final dir = await getTemporaryDirectory();
+    final outPath =
+        '${dir.path}/voice_note_${DateTime.now().millisecondsSinceEpoch}.m4a';
+
+    await _recorder.start(
+      const RecordConfig(
+        encoder: AudioEncoder.aacLc,
+        bitRate: 64000,
+        sampleRate: 16000,
+      ),
+      path: outPath,
+    );
+
+    _recordTimer?.cancel();
+    setState(() {
+      _recording = true;
+      _recordSec = 0;
+    });
+    _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _recordSec++);
+    });
+  }
+
+  Future<void> _togglePlayPreview() async {
+    final att = _attachment;
+    if (att == null) return;
+    if (_playing) {
+      await _player.pause();
+      setState(() => _playing = false);
+    } else {
+      await _player.play(DeviceFileSource(att.filePath));
+      setState(() => _playing = true);
+    }
+  }
+
+  Future<void> _clearAttachment() async {
+    if (_playing) {
+      await _player.stop();
+    }
+    setState(() {
+      _playing = false;
+      _attachment = null;
+    });
+    widget.onAudioChanged?.call(null);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -107,8 +252,11 @@ class _VoiceNoteComposerState extends State<VoiceNoteComposer> {
           runSpacing: 6,
           children: [
             FilledButton.icon(
-              onPressed: _toggleListen,
-              icon: Icon(_listening ? Icons.stop_rounded : Icons.mic_rounded, size: 18),
+              onPressed: _recording ? null : _toggleListen,
+              icon: Icon(
+                _listening ? Icons.stop_rounded : Icons.mic_rounded,
+                size: 18,
+              ),
               label: Text(
                 _listening ? 'Stop Speaking' : 'Speak (Voice → Words)',
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
@@ -127,6 +275,39 @@ class _VoiceNoteComposerState extends State<VoiceNoteComposer> {
                 ),
               ),
             ),
+            if (widget.onAudioChanged != null)
+              FilledButton.icon(
+                onPressed: _toggleRecord,
+                icon: Icon(
+                  _recording
+                      ? Icons.stop_circle_rounded
+                      : Icons.graphic_eq_rounded,
+                  size: 18,
+                ),
+                label: Text(
+                  _recording
+                      ? 'Stop (${_formatDuration(_recordSec)})'
+                      : 'Record Voice',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _recording
+                      ? const Color(0xFFE11D48)
+                      : const Color(0xFFE0F2FE),
+                  foregroundColor: _recording
+                      ? Colors.white
+                      : const Color(0xFF0369A1),
+                  elevation: 0,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 8),
@@ -146,6 +327,57 @@ class _VoiceNoteComposerState extends State<VoiceNoteComposer> {
             ),
           ),
         ),
+        if (_attachment != null) ...[
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F9FF),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFBAE6FD)),
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  icon: Icon(
+                    _playing
+                        ? Icons.pause_circle_filled_rounded
+                        : Icons.play_circle_filled_rounded,
+                    color: const Color(0xFF0284C7),
+                    size: 26,
+                  ),
+                  onPressed: _togglePlayPreview,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '🎙️ Voice clip · ${_formatDuration(_attachment!.durationSec)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0C4A6E),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  tooltip: 'Remove voice clip',
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: Color(0xFF64748B),
+                  ),
+                  onPressed: _clearAttachment,
+                ),
+              ],
+            ),
+          ),
+        ],
         if (_listening && _interim.isNotEmpty) ...[
           const SizedBox(height: 6),
           Container(

@@ -133,8 +133,13 @@ class PreLeadsController extends ChangeNotifier {
     String? clientName,
     String? noteContent,
     bool usedVoice = false,
+    String? audioBase64,
+    String? audioMime,
+    int? audioDurationSec,
     String? assignedTo,
   }) async {
+    final hasText = noteContent != null && noteContent.trim().isNotEmpty;
+    final hasAudio = audioBase64 != null && audioBase64.isNotEmpty;
     final res = await api.request(
       'POST',
       '/api/pre-leads',
@@ -142,9 +147,15 @@ class PreLeadsController extends ChangeNotifier {
         'phone': phone,
         if (clientName != null && clientName.trim().isNotEmpty)
           'clientName': clientName.trim(),
-        if (noteContent != null && noteContent.trim().isNotEmpty)
-          'noteContent': noteContent.trim(),
-        if (usedVoice) 'noteKind': 'voice_transcript',
+        if (hasText) 'noteContent': noteContent.trim(),
+        if (hasAudio && !hasText)
+          'noteKind': 'voice_audio'
+        else if (usedVoice)
+          'noteKind': 'voice_transcript',
+        if (hasAudio) 'audioBase64': audioBase64,
+        if (hasAudio && audioMime != null) 'audioMime': audioMime,
+        if (hasAudio && audioDurationSec != null)
+          'audioDurationSec': audioDurationSec,
         if (assignedTo != null && assignedTo.isNotEmpty)
           'assignedTo': assignedTo,
       },
@@ -183,16 +194,27 @@ class PreLeadsController extends ChangeNotifier {
     required String content,
     bool usedVoice = false,
     bool logCall = false,
+    String? audioBase64,
+    String? audioMime,
+    int? audioDurationSec,
   }) async {
+    final trimmed = content.trim();
+    final hasAudio = audioBase64 != null && audioBase64.isNotEmpty;
     final res = await api.request(
       'POST',
       '/api/pre-leads/$id/notes',
       body: {
-        'content': content.trim(),
+        'content': trimmed,
         'noteKind': logCall
             ? 'call_attempt'
-            : (usedVoice ? 'voice_transcript' : 'note'),
+            : (hasAudio && trimmed.isEmpty
+                ? 'voice_audio'
+                : (usedVoice ? 'voice_transcript' : 'note')),
         'logCall': logCall,
+        if (hasAudio) 'audioBase64': audioBase64,
+        if (hasAudio && audioMime != null) 'audioMime': audioMime,
+        if (hasAudio && audioDurationSec != null)
+          'audioDurationSec': audioDurationSec,
       },
     );
     final lead = PreLead.fromJson(res['preLead'] as Map<String, dynamic>);

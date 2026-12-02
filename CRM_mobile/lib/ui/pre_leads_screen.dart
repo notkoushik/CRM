@@ -63,6 +63,7 @@ class _PreLeadsScreenState extends State<PreLeadsScreen> {
     final nameCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
     bool usedVoice = false;
+    VoiceAudioAttachment? audio;
     bool saving = false;
     String? error;
 
@@ -119,6 +120,7 @@ class _PreLeadsScreenState extends State<PreLeadsScreen> {
                   VoiceNoteComposer(
                     controller: noteCtrl,
                     onVoiceUsed: () => usedVoice = true,
+                    onAudioChanged: (a) => audio = a,
                   ),
                   if (error != null) ...[
                     const SizedBox(height: 8),
@@ -151,6 +153,9 @@ class _PreLeadsScreenState extends State<PreLeadsScreen> {
                                 clientName: nameCtrl.text,
                                 noteContent: noteCtrl.text,
                                 usedVoice: usedVoice,
+                                audioBase64: audio?.base64,
+                                audioMime: audio?.mime,
+                                audioDurationSec: audio?.durationSec,
                               );
                               if (ctx.mounted) Navigator.pop(ctx);
                             } catch (e) {

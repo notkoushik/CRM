@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -28,6 +29,10 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
   bool _busy = false;
   final _replyCtrl = TextEditingController();
   bool _usedVoice = false;
+  VoiceAudioAttachment? _audio;
+  int _composerResetKey = 0;
+  final AudioPlayer _timelinePlayer = AudioPlayer();
+  String? _playingNoteId;
 
   static const _quickChips = [
     ("Didn't pick up", "Called client on WhatsApp number — didn't pick up."),
@@ -39,7 +44,17 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
   void initState() {
     super.initState();
     _lead = widget.initialPreLead;
+    _timelinePlayer.onPlayerComplete.listen((_) {
+      if (mounted) setState(() => _playingNoteId = null);
+    });
     _load();
+  }
+
+  @override
+  void dispose() {
+    _timelinePlayer.dispose();
+    _replyCtrl.dispose();
+    super.dispose();
   }
 
   @override
@@ -52,12 +67,6 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
       _usedVoice = false;
       _load();
     }
-  }
-
-  @override
-  void dispose() {
-    _replyCtrl.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -106,7 +115,7 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
 
   Future<void> _sendReply({bool logCallToo = false}) async {
     final text = _replyCtrl.text.trim();
-    if (text.isEmpty || _busy) return;
+    if ((text.isEmpty && _audio == null) || _busy) return;
     setState(() => _busy = true);
     try {
       final res = await widget.controller.addNote(
@@ -114,10 +123,15 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
         content: text,
         usedVoice: _usedVoice,
         logCall: logCallToo,
+        audioBase64: _audio?.base64,
+        audioMime: _audio?.mime,
+        audioDurationSec: _audio?.durationSec,
       );
       if (!mounted) return;
       _replyCtrl.clear();
       _usedVoice = false;
+      _audio = null;
+      _composerResetKey++;
       setState(() {
         _lead = res.preLead;
         _notes = res.notes;
@@ -126,6 +140,26 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
       _showSnack(e.toString(), isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _togglePlayNoteAudio(PreLeadNote note) async {
+    if (_playingNoteId == note.id) {
+      await _timelinePlayer.stop();
+      if (mounted) setState(() => _playingNoteId = null);
+      return;
+    }
+    final rawUrl = note.audioUrl;
+    if (rawUrl == null || rawUrl.isEmpty) return;
+    final resolved = rawUrl.startsWith('http')
+        ? rawUrl
+        : Uri.parse(widget.controller.api.baseUrl).resolve(rawUrl).toString();
+    try {
+      await _timelinePlayer.stop();
+      await _timelinePlayer.play(UrlSource(resolved));
+      if (mounted) setState(() => _playingNoteId = note.id);
+    } catch (e) {
+      _showSnack('Could not play audio: $e', isError: true);
     }
   }
 
@@ -631,14 +665,49 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
                                 ),
                               ],
                               if (note.hasAudio)
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 6),
-                                  child: Text(
-                                    '🎙️ Voice clip attached (playable on web CRM)',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF475569),
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: InkWell(
+                                    onTap: (note.audioUrl != null &&
+                                            note.audioUrl!.isNotEmpty)
+                                        ? () => _togglePlayNoteAudio(note)
+                                        : null,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF0F9FF),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: const Color(0xFFBAE6FD),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            _playingNoteId == note.id
+                                                ? Icons.stop_circle_rounded
+                                                : Icons.play_circle_fill_rounded,
+                                            size: 20,
+                                            color: const Color(0xFF0284C7),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            _playingNoteId == note.id
+                                                ? 'Stop Voice Clip'
+                                                : 'Play Voice Clip',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF0C4A6E),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -687,8 +756,10 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
                     ),
                   ),
                   VoiceNoteComposer(
+                    key: ValueKey(_composerResetKey),
                     controller: _replyCtrl,
                     onVoiceUsed: () => _usedVoice = true,
+                    onAudioChanged: (a) => _audio = a,
                     maxLines: 2,
                   ),
                   const SizedBox(height: 8),
