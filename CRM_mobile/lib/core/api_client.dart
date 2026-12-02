@@ -21,7 +21,7 @@ class CrmApiClient {
 
   static const defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:4000',
+    defaultValue: 'https://crm-nine-virid-71.vercel.app',
   );
 
   static const _kBaseUrlKey = 'crm_base_url';

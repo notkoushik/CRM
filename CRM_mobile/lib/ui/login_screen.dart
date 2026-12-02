@@ -13,6 +13,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   static const _kSavedUrlsKey = 'crm_saved_server_urls';
   static const _defaultPresets = [
+    ('Production (Vercel)', 'https://crm-nine-virid-71.vercel.app'),
     ('Android Emulator', 'http://10.0.2.2:4000'),
     ('Localhost', 'http://127.0.0.1:4000'),
   ];
