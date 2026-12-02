@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/api_client.dart';
 import '../providers/pre_leads_controller.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -12,7 +13,9 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   static const _kSavedUrlsKey = 'crm_saved_server_urls';
-  static const _defaultPresets = [
+  static final _serverPresets = [
+    if (Uri.tryParse(CrmApiClient.defaultBaseUrl)?.scheme == 'https')
+      ('Hosted CRM', CrmApiClient.defaultBaseUrl),
     ('Android Emulator', 'http://10.0.2.2:4000'),
     ('Localhost', 'http://127.0.0.1:4000'),
   ];
@@ -21,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passCtrl = TextEditingController();
   late String _activeUrl;
   List<String> _savedCustomUrls = [];
+  String? _selectedAccountRole;
 
   @override
   void initState() {
@@ -48,14 +52,35 @@ class _LoginScreenState extends State<LoginScreen> {
     if (cleaned.isEmpty) return;
     await widget.controller.api.setBaseUrl(cleaned);
 
-    final isPreset = _defaultPresets.any((p) => p.$2 == cleaned);
+    final isPreset = _serverPresets.any((p) => p.$2 == cleaned);
     if (!isPreset && !_savedCustomUrls.contains(cleaned)) {
       final next = [cleaned, ..._savedCustomUrls].take(5).toList();
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(_kSavedUrlsKey, next);
       if (mounted) setState(() => _savedCustomUrls = next);
     }
-    if (mounted) setState(() => _activeUrl = cleaned);
+    if (!mounted || _activeUrl == cleaned) return;
+    _emailCtrl.clear();
+    _passCtrl.clear();
+    setState(() {
+      _activeUrl = cleaned;
+      _selectedAccountRole = null;
+    });
+  }
+
+  Future<void> _selectAccount(String role) async {
+    final serverUrl = _activeUrl;
+    _emailCtrl.clear();
+    _passCtrl.clear();
+    setState(() => _selectedAccountRole = role);
+    final email = await widget.controller.api.rememberedAccountEmail(role);
+    if (mounted &&
+        _activeUrl == serverUrl &&
+        _selectedAccountRole == role &&
+        _emailCtrl.text.isEmpty &&
+        email != null) {
+      _emailCtrl.text = email;
+    }
   }
 
   Future<void> _openServerSettings() async {
@@ -119,9 +144,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       onPressed: () => urlCtrl.text = u,
                     ),
                   ),
-                  ..._defaultPresets.map(
+                  ..._serverPresets.map(
                     (p) => ActionChip(
-                      label: Text('${p.$1} (${p.$2})', style: const TextStyle(fontSize: 11)),
+                      label: Text(p.$1, style: const TextStyle(fontSize: 11)),
+                      tooltip: p.$2,
                       onPressed: () => urlCtrl.text = p.$2,
                     ),
                   ),
@@ -228,13 +254,15 @@ class _LoginScreenState extends State<LoginScreen> {
                               Icons.settings_rounded,
                               color: Color(0xFF475569),
                             ),
-                            onPressed: _openServerSettings,
+                            onPressed: c.authLoading
+                                ? null
+                                : _openServerSettings,
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
                       InkWell(
-                        onTap: _openServerSettings,
+                        onTap: c.authLoading ? null : _openServerSettings,
                         borderRadius: BorderRadius.circular(8),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -278,12 +306,30 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 18),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          for (final role in PreLeadsController.accountRoles)
+                            ChoiceChip(
+                              label: Text(role),
+                              selected: _selectedAccountRole == role,
+                              onSelected: c.authLoading
+                                  ? null
+                                  : (_) => _selectAccount(role),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
                       TextField(
                         controller: _emailCtrl,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Email',
-                          border: OutlineInputBorder(),
+                          helperText: _selectedAccountRole == null
+                              ? null
+                              : 'Sign in with your $_selectedAccountRole account',
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 14),

@@ -32,8 +32,34 @@ class CrmMobileApp extends StatelessWidget {
               body: Center(child: CircularProgressIndicator()),
             );
           }
-          if (controller.user == null) {
+          final account = controller.user;
+          if (account == null) {
             return LoginScreen(controller: controller);
+          }
+          if (account.role == 'developer') {
+            return Scaffold(
+              appBar: AppBar(
+                title: Text('${account.name} (Developer)'),
+                actions: [
+                  IconButton(
+                    tooltip: 'Switch account',
+                    icon: const Icon(Icons.switch_account_outlined),
+                    onPressed: controller.authLoading
+                        ? null
+                        : controller.logout,
+                  ),
+                ],
+              ),
+              body: const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'Developer accounts can open Assigned Projects in the web CRM.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            );
           }
           return PreLeadsScreen(controller: controller);
         },

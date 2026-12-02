@@ -16,8 +16,7 @@ class ApiException implements Exception {
 /// Automatically persists `token` + `csrfToken` cookies and sends `X-CSRF-Token`
 /// on all mutating requests.
 class CrmApiClient {
-  CrmApiClient({http.Client? httpClient})
-    : _http = httpClient ?? http.Client();
+  CrmApiClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();
 
   static const defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -30,6 +29,7 @@ class CrmApiClient {
 
   final http.Client _http;
   String _baseUrl = defaultBaseUrl;
+  int _sessionGeneration = 0;
   final Map<String, String> _cookies = {};
   String? _csrfToken;
 
@@ -53,12 +53,30 @@ class CrmApiClient {
   Future<void> setBaseUrl(String url) async {
     final cleaned = url.trim().replaceAll(RegExp(r'/+$'), '');
     if (cleaned.isEmpty) return;
-    _baseUrl = cleaned;
+    if (cleaned != _baseUrl) {
+      _baseUrl = cleaned;
+      await clearSession();
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kBaseUrlKey, cleaned);
   }
 
+  String _accountKey(String role) => 'crm_account_email:$_baseUrl:$role';
+
+  Future<String?> rememberedAccountEmail(String role) async {
+    final key = _accountKey(role);
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(key);
+  }
+
+  Future<void> rememberAccountEmail(String role, String email) async {
+    final key = _accountKey(role);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, email);
+  }
+
   Future<void> clearSession() async {
+    _sessionGeneration++;
     _cookies.clear();
     _csrfToken = null;
     final prefs = await SharedPreferences.getInstance();
@@ -113,6 +131,7 @@ class CrmApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) async {
+    final session = _sessionGeneration;
     final uri = Uri.parse('$_baseUrl$path');
     final isMutation = method != 'GET' && method != 'HEAD';
     final headers = _buildHeaders(isMutation: isMutation);
@@ -133,11 +152,20 @@ class CrmApiClient {
         res = await _http.get(uri, headers: headers);
     }
 
+    if (session != _sessionGeneration) {
+      throw ApiException(409, 'The server or account changed. Try again.');
+    }
     await _saveCookiesFromResponse(res);
+    if (session != _sessionGeneration) {
+      throw ApiException(409, 'The server or account changed. Try again.');
+    }
 
     if (res.statusCode == 204 || res.body.isEmpty) {
       if (res.statusCode >= 400) {
-        throw ApiException(res.statusCode, 'Request failed (${res.statusCode})');
+        throw ApiException(
+          res.statusCode,
+          'Request failed (${res.statusCode})',
+        );
       }
       return {};
     }

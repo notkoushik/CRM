@@ -197,9 +197,9 @@ class _PreLeadsScreenState extends State<PreLeadsScreen> {
             onPressed: () => c.loadPreLeads(silent: true),
           ),
           IconButton(
-            tooltip: 'Sign out',
-            icon: const Icon(Icons.logout_rounded),
-            onPressed: () => c.logout(),
+            tooltip: 'Switch account',
+            icon: const Icon(Icons.switch_account_outlined),
+            onPressed: c.authLoading ? null : c.logout,
           ),
         ],
       ),

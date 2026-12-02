@@ -5,6 +5,8 @@ import '../models/pre_lead.dart';
 class PreLeadsController extends ChangeNotifier {
   PreLeadsController(this.api);
 
+  static const accountRoles = ['Caller', 'Admin', 'Developer'];
+
   final CrmApiClient api;
 
   AuthUser? user;
@@ -22,8 +24,7 @@ class PreLeadsController extends ChangeNotifier {
     try {
       final res = await api.request('GET', '/api/auth/me');
       if (res['user'] is Map<String, dynamic>) {
-        user = AuthUser.fromJson(res['user'] as Map<String, dynamic>);
-        await loadPreLeads();
+        await _activateAccount(res['user'] as Map<String, dynamic>);
       }
     } catch (_) {
       user = null;
@@ -38,6 +39,7 @@ class PreLeadsController extends ChangeNotifier {
     required String password,
     String? serverUrl,
   }) async {
+    if (authLoading) return false;
     authLoading = true;
     authError = null;
     notifyListeners();
@@ -50,8 +52,7 @@ class PreLeadsController extends ChangeNotifier {
         '/api/auth/login',
         body: {'email': email.trim(), 'password': password},
       );
-      user = AuthUser.fromJson(res['user'] as Map<String, dynamic>);
-      await loadPreLeads();
+      await _activateAccount(res['user'] as Map<String, dynamic>);
       return true;
     } catch (e) {
       authError = e.toString();
@@ -62,25 +63,47 @@ class PreLeadsController extends ChangeNotifier {
     }
   }
 
+  Future<void> _activateAccount(Map<String, dynamic> data) async {
+    final account = AuthUser.fromJson(data);
+    if (accountRoles.contains(account.displayRole) &&
+        account.email.isNotEmpty) {
+      await api.rememberAccountEmail(account.displayRole, account.email);
+    }
+    user = account;
+    if (account.isCaller || account.isAdmin) await loadPreLeads();
+  }
+
   Future<void> logout() async {
+    if (authLoading) return;
+    authLoading = true;
+    notifyListeners();
     try {
       await api.request('POST', '/api/auth/logout');
     } catch (_) {
       // Ignore network errors on logout
+    } finally {
+      await api.clearSession();
+      user = null;
+      authLoading = false;
+      authError = null;
+      preLeads = [];
+      callers = [];
+      listLoading = false;
+      listError = null;
+      notifyListeners();
     }
-    await api.clearSession();
-    user = null;
-    preLeads = [];
-    notifyListeners();
   }
 
   Future<void> loadPreLeads({bool silent = false}) async {
+    final account = user;
+    if (account == null || !(account.isCaller || account.isAdmin)) return;
     if (!silent && preLeads.isEmpty) {
       listLoading = true;
       notifyListeners();
     }
     try {
       final res = await api.request('GET', '/api/pre-leads');
+      if (!identical(account, user)) return;
       final rawList = (res['preLeads'] as List<dynamic>? ?? []);
       preLeads = rawList
           .map((e) => PreLead.fromJson(e as Map<String, dynamic>))
@@ -96,10 +119,12 @@ class PreLeadsController extends ChangeNotifier {
           .toList();
       listError = null;
     } catch (e) {
-      listError = e.toString();
+      if (identical(account, user)) listError = e.toString();
     } finally {
-      listLoading = false;
-      notifyListeners();
+      if (identical(account, user)) {
+        listLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -116,15 +141,16 @@ class PreLeadsController extends ChangeNotifier {
   Future<({PreLead preLead, List<PreLeadNote> notes})> fetchDetail(
     String id,
   ) async {
+    final account = user;
     final res = await api.request('GET', '/api/pre-leads/$id');
     final lead = PreLead.fromJson(res['preLead'] as Map<String, dynamic>);
     final notes = (res['notes'] as List<dynamic>? ?? [])
         .map((n) => PreLeadNote.fromJson(n as Map<String, dynamic>))
         .toList();
-    if (lead.unreadCount > 0) {
+    if (lead.unreadCount > 0 && identical(account, user)) {
       await api.request('POST', '/api/pre-leads/$id/read');
     }
-    _upsertLocal(lead);
+    if (identical(account, user)) _upsertLocal(lead);
     return (preLead: lead, notes: notes);
   }
 
