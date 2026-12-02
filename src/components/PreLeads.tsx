@@ -128,6 +128,7 @@ export function PreLeads({
   const [otherReason, setOtherReason] = useState('');
 
   const parsedNewPhone = useMemo(() => extractWhatsAppPhone(newPhoneRaw), [newPhoneRaw]);
+  const { refreshPreLeadSummary } = store;
 
   const loadList = useCallback(
     async (silent = false) => {
@@ -137,14 +138,14 @@ export function PreLeads({
         setPreLeads(res.preLeads);
         setCallers(res.callers);
         setError(null);
-        void store.refreshPreLeadSummary();
+        void refreshPreLeadSummary();
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load pre-leads.');
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [store]
+    [refreshPreLeadSummary]
   );
 
   useEffect(() => {
@@ -161,9 +162,9 @@ export function PreLeads({
         return next;
       });
       if (notes) setSelectedNotes(notes);
-      void store.refreshPreLeadSummary();
+      void refreshPreLeadSummary();
     },
-    [store]
+    [refreshPreLeadSummary]
   );
 
   const selectPreLead = useCallback(
@@ -178,7 +179,7 @@ export function PreLeads({
         if (detail.preLead.unreadCount > 0) {
           await markPreLeadRead(id);
           setPreLeads((prev) => prev.map((p) => (p.id === id ? { ...p, unreadCount: 0 } : p)));
-          void store.refreshPreLeadSummary();
+          void refreshPreLeadSummary();
         } else {
           setPreLeads((prev) => prev.map((p) => (p.id === id ? detail.preLead : p)));
         }
@@ -188,7 +189,7 @@ export function PreLeads({
         setLoadingDetail(false);
       }
     },
-    [store]
+    [refreshPreLeadSummary]
   );
 
   const counts = useMemo(() => {
