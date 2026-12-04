@@ -750,62 +750,29 @@ class _PreLeadDetailScreenState extends State<PreLeadDetailScreen> {
                   ),
           ),
 
-          // Bottom Voice Reply Composer
+          // Bottom Voice Reply Composer (sleek single-row chat bar)
           if (_lead.status.isActive)
             Container(
-              color: Colors.white,
-              padding: EdgeInsets.fromLTRB(
-                14,
-                10,
-                14,
-                12 + MediaQuery.of(context).padding.bottom,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: _quickChips.map((chip) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6, bottom: 8),
-                          child: ActionChip(
-                            label: Text(chip.$1, style: const TextStyle(fontSize: 11)),
-                            onPressed: () {
-                              _replyCtrl.text = chip.$2;
-                              _usedVoice = false;
-                            },
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  VoiceNoteComposer(
-                    key: ValueKey(_composerResetKey),
-                    controller: _replyCtrl,
-                    onVoiceUsed: () => _usedVoice = true,
-                    onAudioChanged: (a) => _audio = a,
-                    maxLines: 2,
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      OutlinedButton(
-                        onPressed: _busy ? null : () => _sendReply(logCallToo: true),
-                        child: const Text('Save & +1 Call'),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        onPressed: _busy ? null : () => _sendReply(logCallToo: false),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF0D9488),
-                        ),
-                        child: const Text('Send Note'),
-                      ),
-                    ],
-                  ),
-                ],
+              padding: EdgeInsets.fromLTRB(
+                10,
+                8,
+                10,
+                8 + MediaQuery.of(context).padding.bottom,
+              ),
+              child: VoiceNoteComposer(
+                key: ValueKey(_composerResetKey),
+                controller: _replyCtrl,
+                onVoiceUsed: () => _usedVoice = true,
+                onAudioChanged: (a) => _audio = a,
+                compactChatBar: true,
+                busy: _busy,
+                quickReplies: _quickChips,
+                hintText: 'Speak or type a note…',
+                onSend: () => _sendReply(logCallToo: false),
               ),
             ),
         ],

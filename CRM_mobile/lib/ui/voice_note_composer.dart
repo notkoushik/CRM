@@ -31,6 +31,10 @@ class VoiceNoteComposer extends StatefulWidget {
     this.onAudioChanged,
     this.hintText = 'Tap Speak to convert voice to words, or type…',
     this.maxLines = 3,
+    this.compactChatBar = false,
+    this.onSend,
+    this.busy = false,
+    this.quickReplies = const [],
   });
 
   final TextEditingController controller;
@@ -38,6 +42,10 @@ class VoiceNoteComposer extends StatefulWidget {
   final ValueChanged<VoiceAudioAttachment?>? onAudioChanged;
   final String hintText;
   final int maxLines;
+  final bool compactChatBar;
+  final VoidCallback? onSend;
+  final bool busy;
+  final List<(String, String)> quickReplies;
 
   @override
   State<VoiceNoteComposer> createState() => _VoiceNoteComposerState();
@@ -244,6 +252,126 @@ class _VoiceNoteComposerState extends State<VoiceNoteComposer> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.compactChatBar) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_listening && _interim.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDFA),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFF99F6E4)),
+              ),
+              child: Text(
+                'Hearing: $_interim',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontStyle: FontStyle.italic,
+                  color: Color(0xFF134E4A),
+                ),
+              ),
+            ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                _error!,
+                style: const TextStyle(fontSize: 11, color: Color(0xFFBE123C)),
+              ),
+            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: _listening ? 'Stop speaking' : 'Speak (Voice → Words)',
+                onPressed: widget.busy ? null : _toggleListen,
+                style: IconButton.styleFrom(
+                  backgroundColor: _listening
+                      ? const Color(0xFFE11D48)
+                      : const Color(0xFFCCFBF1),
+                  foregroundColor: _listening
+                      ? Colors.white
+                      : const Color(0xFF115E59),
+                ),
+                icon: Icon(
+                  _listening ? Icons.stop_rounded : Icons.mic_rounded,
+                  size: 20,
+                ),
+              ),
+              if (widget.quickReplies.isNotEmpty)
+                PopupMenuButton<String>(
+                  tooltip: '1-tap quick note',
+                  icon: const Icon(
+                    Icons.bolt_rounded,
+                    color: Color(0xFF64748B),
+                    size: 20,
+                  ),
+                  onSelected: (text) {
+                    widget.controller.text = text;
+                    widget.controller.selection = TextSelection.collapsed(
+                      offset: text.length,
+                    );
+                  },
+                  itemBuilder: (ctx) => widget.quickReplies
+                      .map(
+                        (q) => PopupMenuItem<String>(
+                          value: q.$2,
+                          child: Text(q.$1, style: const TextStyle(fontSize: 13)),
+                        ),
+                      )
+                      .toList(),
+                ),
+              Expanded(
+                child: TextField(
+                  controller: widget.controller,
+                  minLines: 1,
+                  maxLines: 3,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => widget.onSend?.call(),
+                  decoration: InputDecoration(
+                    hintText: widget.hintText,
+                    hintStyle: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF94A3B8),
+                    ),
+                    isDense: true,
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(22),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(22),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                tooltip: 'Send note',
+                onPressed: widget.busy ? null : widget.onSend,
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xFF0D9488),
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.send_rounded, size: 19),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

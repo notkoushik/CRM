@@ -302,7 +302,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           border: const OutlineInputBorder(),
                           suffixIcon: IconButton(
                             tooltip: _obscurePassword
-                                ? 'Show password'
+                                ? 'View password'
                                 : 'Hide password',
                             icon: Icon(
                               _obscurePassword
